@@ -106,26 +106,35 @@ def test_pose_matches_cross_platform_reference():
   assert pose(fixture['t'])==fixture['pose']
   assert travel(fixture['t'],800,140,.75)==fixture['x']
 
-def test_developer_key_is_immediate_restarts_once_and_ignores_repeat(gallery,app,monkeypatch):
+def press_chord(target,order='lego'):
+ for letter in order:QTest.keyPress(target,getattr(Qt.Key,'Key_'+letter.upper()))
+
+def release_chord(target,order='lego'):
+ for letter in reversed(order):QTest.keyRelease(target,getattr(Qt.Key,'Key_'+letter.upper()))
+
+@pytest.mark.parametrize('order',['lego','ogle','gloe'])
+def test_letter_chord_starts_once_and_releases_without_cancelling(gallery,app,order):
+ w,page,c=gallery;target=page.search_box;target.setFocus();press_chord(target,order)
+ assert c.overlay is not None and target.text()==''
+ overlay=c.overlay;started=c.started
+ repeat=QKeyEvent(QEvent.Type.KeyPress,Qt.Key.Key_O,Qt.KeyboardModifier.NoModifier,'o',True)
+ QApplication.instance().sendEvent(target,repeat)
+ assert c.overlay is overlay and c.started==started
+ release_chord(target,order);assert c.overlay is overlay and target.text()==''
+ press_chord(target,order);assert c.overlay is not None and c.started>=started
+ release_chord(target,order);QTest.keyClick(target,Qt.Key.Key_Escape);assert c.overlay is None
+
+@pytest.mark.parametrize('value',['lego','hello','google','leg','go'])
+def test_sequential_typing_is_preserved_and_never_activates(gallery,app,value):
+ w,page,c=gallery;target=page.search_box;QTest.keyClicks(target,value)
+ assert target.text()==value and c.overlay is None
+
+def test_old_shortcut_no_longer_activates(gallery,app):
  w,page,c=gallery;mods=Qt.KeyboardModifier.ControlModifier|Qt.KeyboardModifier.AltModifier|Qt.KeyboardModifier.ShiftModifier
- monkeypatch.delenv('SYNOSTREAM_POSTER_WORKER_DEV',raising=False)
- press=lambda repeat=False:QKeyEvent(QEvent.Type.KeyPress,Qt.Key.Key_L,mods,'',repeat)
- assert c.eventFilter(w,press()) is True and c.overlay is not None
- overlay=c.overlay;started=c.started;c.eventFilter(w,press(True));assert c.overlay is overlay and c.started==started
- c.eventFilter(w,QKeyEvent(QEvent.Type.KeyRelease,Qt.Key.Key_L,mods));assert c.overlay is overlay
- c.eventFilter(w,press());assert c.overlay is overlay and c.started>=started
- c.eventFilter(w,QKeyEvent(QEvent.Type.KeyRelease,Qt.Key.Key_Control,Qt.KeyboardModifier.NoModifier));assert c.overlay is overlay
- QTest.keyClick(w,Qt.Key.Key_Escape);assert c.overlay is None
- c.playing=lambda:True;c.eventFilter(w,press());assert c.overlay is None
+ QTest.keyClick(w,Qt.Key.Key_L,mods);assert c.overlay is None
 
-def test_shortcut_in_search_does_not_edit_filter_or_cancel_itself(gallery,app):
- w,page,c=gallery
- page.search_box.setFocus()
- mods=Qt.KeyboardModifier.ControlModifier|Qt.KeyboardModifier.AltModifier|Qt.KeyboardModifier.ShiftModifier
- QTest.keyClick(page.search_box,Qt.Key.Key_L,mods)
- assert page.search_box.text()==''
- assert c.overlay is not None
-
+def test_playback_blocks_letter_chord(gallery,app):
+ w,page,c=gallery;c.playing=lambda:True;press_chord(w);release_chord(w);assert c.overlay is None
 
 def test_right_side_scene_reaches_leftmost_poster_and_exits_left():
  assert travel(2,400,2,1,202,-1)==218
@@ -166,8 +175,9 @@ def test_actual_modeless_dialog_blocks_and_resets(gallery,app):
  dialog.close();app.processEvents();c.sync();assert c.gate.allowed and c.gate.deadline>=c.clock()+599
 
 
-def test_input_cancels_pending_developer_preview(gallery,app,monkeypatch):
- w,page,c=gallery;monkeypatch.setenv('SYNOSTREAM_POSTER_WORKER_DEV','1')
- mods=Qt.KeyboardModifier.ControlModifier|Qt.KeyboardModifier.AltModifier|Qt.KeyboardModifier.ShiftModifier
- QTest.keyClick(w,Qt.Key.Key_P,mods);assert c.dev_preview.isActive()
- QTest.keyClick(w,Qt.Key.Key_Escape);assert not c.dev_preview.isActive();QTest.qWait(550);assert c.overlay is None
+def test_partial_chord_flushes_on_other_key_and_focus_change(gallery,app):
+ w,page,c=gallery;target=page.search_box;target.setFocus()
+ QTest.keyPress(target,Qt.Key.Key_L);QTest.keyClick(target,Qt.Key.Key_A);QTest.keyRelease(target,Qt.Key.Key_L)
+ assert target.text()=='la' and c.overlay is None
+ target.clear();QTest.keyPress(target,Qt.Key.Key_E);c.letters.reset();QTest.keyRelease(target,Qt.Key.Key_E)
+ assert target.text()=='e' and c.overlay is None

@@ -8,10 +8,50 @@ import random
 import time
 import weakref
 from PyQt6.QtCore import QObject,QEvent,QTimer,Qt,QRect,QPoint,QAbstractNativeEventFilter
-from PyQt6.QtGui import QPainter,QColor,QPen,QPolygonF,QPixmap
+from PyQt6.QtGui import QPainter,QColor,QPen,QPolygonF,QPixmap,QKeyEvent
 from PyQt6.QtCore import QPointF,QRectF
 from PyQt6.QtWidgets import QApplication,QWidget,QDialog
 from synostream_poster_worker_state import IdleGate,pose,travel
+
+class LetterChord:
+    """Recognize simultaneous letters without typing the chord into focused editors."""
+    KEYS=frozenset((Qt.Key.Key_L,Qt.Key.Key_E,Qt.Key.Key_G,Qt.Key.Key_O))
+    def __init__(self,activate):
+        self.activate=activate;self.held=set();self.pending=[];self.fired=False;self.blocked=False;self.replaying=False
+    def flush(self):
+        pending,self.pending=self.pending,[];self.replaying=True
+        try:
+            for target,event in pending:
+                widget=target()
+                if widget is not None:
+                    try:QApplication.instance().sendEvent(widget,event)
+                    except RuntimeError:pass # The original receiver may already be destroyed.
+        finally:self.replaying=False
+    def reset(self,replay=True):
+        if replay:self.flush()
+        else:self.pending.clear()
+        self.held.clear();self.fired=False;self.blocked=False
+    def filter(self,watched,event,eligible):
+        kind=event.type();key=event.key()
+        if kind==QEvent.Type.ShortcutOverride:
+            if key in self.KEYS and (self.fired or eligible and event.modifiers()==Qt.KeyboardModifier.NoModifier):event.accept();return True
+            return False
+        if key not in self.KEYS or event.modifiers()!=Qt.KeyboardModifier.NoModifier and not self.fired or not eligible:
+            self.reset();return False
+        if kind==QEvent.Type.KeyRelease:
+            consumed=self.fired
+            if not consumed and self.pending:self.flush();self.blocked=True
+            if not event.isAutoRepeat():self.held.discard(key)
+            if not self.held:self.fired=False;self.blocked=False
+            return consumed
+        self.held.add(key)
+        if self.fired:return True
+        if event.isAutoRepeat():self.flush();self.blocked=True;return False
+        if self.blocked:return False
+        self.pending.append((weakref.ref(watched),QKeyEvent(kind,key,event.modifiers(),event.text(),False,event.count())))
+        if self.held==self.KEYS:
+            self.pending.clear();self.fired=True;self.activate()
+        return True
 
 def windows_input():
     """Read global idle age only at the deadline / during the scene, never poll idle."""
@@ -85,10 +125,9 @@ class PosterWorkerController(QObject):
     def __init__(self,window,is_movie,playing,clock=time.monotonic):
         super().__init__(window);self.owner=weakref.ref(window);self.is_movie=is_movie;self.playing=playing
         self.last_mouse=None;self.clock=clock;self.gate=IdleGate(clock);self.locked=False;self.target=None;self.overlay=None;self.page=None;self.closed=False
-        self.preview_keys=set()
+        self.letters=LetterChord(self.preview)
         self.idle=QTimer(self);self.idle.setSingleShot(True);self.idle.timeout.connect(self.maybe_start)
         self.check=QTimer(self);self.check.setSingleShot(True);self.check.timeout.connect(self.sync)
-        self.dev_preview=QTimer(self);self.dev_preview.setSingleShot(True);self.dev_preview.timeout.connect(self.preview)
         self.frames=QTimer(self);self.frames.setInterval(33);self.frames.timeout.connect(self.frame)
         self.art=json.loads((Path(__file__).resolve().parent/'assets/poster_worker.json').read_text(encoding='utf-8'))
         self.native=SessionEvents(self);app=QApplication.instance();app.installEventFilter(self);app.installNativeEventFilter(self.native)
@@ -107,13 +146,12 @@ class PosterWorkerController(QObject):
         if any(isinstance(v,QDialog) and v.isVisible() for v in app.topLevelWidgets()):return False
         page=w.library_pages.get(w.current_library_key)
         return page is not None and w.stack.currentWidget() is page and page.isVisible() and page.isEnabled()
-    def state_changed(self,*args):self.activity();self.defer()
+    def state_changed(self,*args):self.letters.reset();self.activity();self.defer()
     def defer(self):
         if not self.closed and not self.check.isActive():self.check.start(0)
     def activity(self,*args):
         if self.closed:return
-        self.preview_keys.clear()
-        self.dev_preview.stop();self.gate.activity();self.stop_scene();self.arm()
+        self.gate.activity();self.stop_scene();self.arm()
     def arm(self):
         self.idle.stop()
         if self.gate.allowed and not self.gate.running and not self.closed:
@@ -188,30 +226,21 @@ class PosterWorkerController(QObject):
         self.target=None
     def eventFilter(self,watched,event):
         if self.closed:return False
+        if self.letters.replaying:return False
         kind=event.type();w=self.owner()
-        chord=Qt.KeyboardModifier.ControlModifier|Qt.KeyboardModifier.AltModifier|Qt.KeyboardModifier.ShiftModifier
         if kind in (QEvent.Type.KeyPress,QEvent.Type.KeyRelease,QEvent.Type.ShortcutOverride):
-            key=event.key()
-            if kind==QEvent.Type.ShortcutOverride and key==Qt.Key.Key_L and event.modifiers()==chord and self.eligible():
-                event.accept();return True
-            if key in self.preview_keys:
-                if kind==QEvent.Type.KeyRelease and not event.isAutoRepeat():self.preview_keys.discard(key)
+            if kind==QEvent.Type.KeyPress and not event.isAutoRepeat() and not self.letters.fired:self.activity()
+            if self.letters.filter(watched,event,self.eligible()):
                 current=windows_input()
                 if current is not None:self.scene_input=current[1]
                 event.accept();return True
-            if kind==QEvent.Type.KeyPress and key==Qt.Key.Key_L and event.modifiers()==chord and not event.isAutoRepeat() and self.eligible():
-                self.preview()
-                self.preview_keys={Qt.Key.Key_L,Qt.Key.Key_Control,Qt.Key.Key_Alt,Qt.Key.Key_Shift}
-                event.accept();return True
+        elif kind==QEvent.Type.FocusOut:self.letters.reset()
         if kind in (QEvent.Type.MouseMove,QEvent.Type.MouseButtonPress,QEvent.Type.MouseButtonRelease,QEvent.Type.Wheel,QEvent.Type.KeyPress,QEvent.Type.KeyRelease,QEvent.Type.Shortcut,QEvent.Type.ShortcutOverride,QEvent.Type.TouchBegin,QEvent.Type.TouchUpdate,QEvent.Type.TouchEnd):
             if kind!=QEvent.Type.MouseMove or event.globalPosition().toPoint()!=self.last_mouse:
                 if kind==QEvent.Type.MouseMove:self.last_mouse=event.globalPosition().toPoint()
-                remaining=self.dev_preview.remainingTime() if kind==QEvent.Type.KeyRelease and event.key() in (Qt.Key.Key_P,Qt.Key.Key_Control,Qt.Key.Key_Alt,Qt.Key.Key_Shift) else -1
+                self.letters.reset()
                 self.activity()
-                if remaining>=0:self.dev_preview.start(max(1,remaining))
                 self.defer()
-            if kind==QEvent.Type.KeyPress and os.environ.get('SYNOSTREAM_POSTER_WORKER_DEV')=='1':
-                if event.key()==Qt.Key.Key_P and event.modifiers()==(Qt.KeyboardModifier.ControlModifier|Qt.KeyboardModifier.AltModifier|Qt.KeyboardModifier.ShiftModifier):self.dev_preview.start(500)
         elif kind in (QEvent.Type.Close,QEvent.Type.DeferredDelete) and watched is w:self.dispose()
         elif kind in (QEvent.Type.Show,QEvent.Type.Hide,QEvent.Type.WindowActivate,QEvent.Type.WindowDeactivate,QEvent.Type.WindowStateChange,QEvent.Type.ApplicationStateChange):
             if watched is w or isinstance(watched,QDialog):self.state_changed()
@@ -222,7 +251,7 @@ class PosterWorkerController(QObject):
         return False
     def dispose(self,*args):
         if self.closed:return
-        self.closed=True;self.gate.dispose();self.idle.stop();self.check.stop();self.dev_preview.stop();self.stop_scene();self.native.close()
+        self.closed=True;self.letters.reset(False);self.gate.dispose();self.idle.stop();self.check.stop();self.stop_scene();self.native.close()
         app=QApplication.instance()
         if app:
             app.removeEventFilter(self);app.removeNativeEventFilter(self.native)

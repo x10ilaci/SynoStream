@@ -1,62 +1,13 @@
-Plakátragasztó munkás – fejlesztési és ellenőrzési jegyzőkönyv
+Plakátragasztó munkás – Windows 1.113 / Android 0.5.31
 
-Állapot
-A Windows 1.112 és Android 0.5.30 forrásában elkészült az easter egg. A verziószámokat nem változtattam; ez még nem új nyilvános kiadás. A korábbi EXE/APK/ZIP és a GitHub-kiadások változatlanok.
+Windows előhívás: L+E+G+O együttes lenyomása, tetszőleges sorrendben. A négy billentyű elengedése után ismét aktiválható. Nyomva tartás és automatikus billentyűismétlés egyszer aktivál. A korábbi Ctrl+Shift+Alt+L és fejlesztői Ctrl+Shift+Alt+P megszűnt.
+A sima „lego” szó begépelése nem aktivál. A teljes kombináció karakterei nem kerülnek a fókuszban lévő keresőmezőbe; a részleges kombináció normál gépelésként továbbadódik.
+Csak az aktív, előtérben lévő SynoStream filmes plakátnézetében indulhat, ténylegesen látható plakáttal. Lejátszás, párbeszédablak, háttér és zárolás tiltja. Normál aktivitás, görgetés, navigáció és méretváltozás megszakítja. Teljes várakozás indul a jelenet után és visszatéréskor.
+Alapértelmezett késleltetés mindkét platformon 600 másodperc, a néma jelenet 10 másodperc.
+Android: az automatikus jelenet változatlan. DEBUG buildben az egyszer használatos synostream.posterWorkerPreview Intent extra indíthat fejlesztői próbát; a terjesztett release APK ezt figyelmen kívül hagyja.
 
-Működés
-Alapértelmezés: 600 másodperc felhasználói inaktivitás; a jelenet monotón órával 10 másodperc. 0–2: séta befelé; 2–5,5: simítás; 5,5–7: sarok lesimítása; 7–7,4: hátralépés; 7,4–8: szemügyre vétel; 8–10: távozás balra. A járás nyolc lépésfázist frissít másodpercenként, külön forgó karokkal/lábakkal. A kilépéshez a figura megfordul. A legszélső plakátnál szükség esetén a másik oldalon dolgozik, hogy a kar és a simító ténylegesen elérje a plakátot.
-A karakter a jóváhagyott minifigura alapján készült, hat tagra bontott, átlátszó PNG képlapból készül QPainter és Android Canvas segítségével. A JSON tartalmazza a képkivágásokat, a váll- és csípőforgáspontokat. A PNG 1,6 MB, egyszer töltődik be egy jelenethez (Androidon vezérlőnként gyorsítótárazva); nincs márkajelzés és nincs hang. A két másolat bájtonként egyezik, a mozgást közös referenciaadat ellenőrzi.
-Csak ismert filmtípusú, tényleges képpel rendelkező és teljesen látható plakát használható. A helyettesítő kép nem célpont. A felületnek aktívnak és előtérben kell lennie; párbeszédablak, felugró menü, lejátszás, képernyőzár és blokkolt nézet kizáró ok. A nem blokkoló háttérfrissítés nem számít felhasználói aktivitásnak.
-Minden felhasználói aktivitás megszakítja a jelenetet, és az eseményt a normál felület is megkapja. Befejezés, nézetváltás, háttérből visszatérés és az észlelt lejátszási állapot megszűnése után teljes új várakozás indul. Görgetés, méretváltozás, újrahasznosított/eltűnt célkártya megszakítja az aktív jelenetet.
-Windows: bemenetet átengedő gyermek-widget; globális utolsó bemeneti idő olvasása csak a határidőnél és az aktív jelenetben. WTS munkamenet-zárási értesítések és előtérablak-ellenőrzés. Nincs várakozás közbeni képkocka-időzítő.
-Android: rajzolható elem a ViewOverlay rétegen, amelynek nincs érintéskezelése. Handler egyszeri várakozás, Choreographer csak a jelenet alatt. Az Android lejátszási aktivitásának meglévő türelmi ideje maradt a mérvadó; ehhez két, csak olvasó határidő-lekérdezés került. Az aktív kérés-, stream- és NAS-logika nem változott. A kép, a médiatár adatai és a plakátcache változatlanok maradnak.
+Célzott Windows-próba: 33 sikeres teszt. Külön ellenőrzött a tetszőleges sorrend, nyomva tartás, felengedés, ismételt indítás, szövegbevitel, részleges kombináció, fókuszváltás, lejátszási tiltás és a korábbi kombináció megszüntetése. Az új várakozáskezelés órával szimulált; tényleges 10 perces kivárás nincs állítva.
+A csomagolt EXE indulási, grafika- és modulazonossági, valamint adatvédelmi vizsgálata külön ELLENORZES.txt jegyzőkönyvbe kerül a Letöltések kiadási mappájában. Az APK build_release.ps1 és verify_release.py segítségével készül, a korábbi tanúsítvánnyal.
+Élő NAS-teszt nincs. Fizikai Android-készülék, valódi Windows-zár/alvás és többmonitoros DPI-váltás kézi ellenőrzést igényel. GitHub-publikálás nincs kérve.
 
-Fejlesztői előhívás – nem normál menüpont
-Windows: Ctrl+Shift+Alt+L az aktív SynoStream filmes plakátnézetében. Azonnal indít; futó jelenetnél az elejére ugrik, azonos overlay használatával. Nyomva tartáskor nincs újraaktiválás. A kiváltó kombináció billentyűelengedése nem szakítja meg a jelenetet; minden egyéb aktivitás igen. Nem szükséges környezeti változó. A normál késleltetés 600 másodperc.
-Android – kizárólag DEBUG fejlesztői buildben, az aktuális filmes nézetben:
-  adb shell am start --activity-single-top -n hu.synostream.android/.MainActivity --ez synostream.posterWorkerPreview true
-A kapcsoló egyszer használatos, feldolgozás után eltűnik az Intentből; Activity-újralétrehozáskor nem ismétli meg a jelenetet. Release buildben figyelmen kívül marad. A biztonsági/fókusz/plakátfeltételeket egyik előhívás sem kerüli meg.
-
-Ellenőrzés
-- Windows: py -3.13 -m pytest tests -q: 962 sikeres, 6 kihagyott teszt; egy szándékosan ismételt ZIP-bejegyzés miatti figyelmeztetés. Az utolsó billentyűkezelési finomítás után a 24 célzott teszt külön is sikeres.
-- Android: 672 sikeres release JVM-teszt; lintRelease sikeres. assembleDebug és assembleDebugAndroidTest sikeres, kizárólag helyi teszteléshez.
-- Android 11 / API 30, Pixel 5 emulátor: csak a PosterWorkerUiTest osztály két instrumentált tesztje futott, nem a LiveNasTest vagy a teljes készülékteszt-csomag. Érintés továbbadása, megszakítás, nem blokkoló háttérjelzés, lejátszás miatti tiltás, életciklus, 10 másodperces befejezés, felszabadítás és öt külön Canvas-képkocka ellenőrzése.
-- Natív Windows-forrásfuttatás: előtérfeltétel, valódi plakátos próbafelület, billentyű továbbadása, minimalizálás, visszaállítás utáni teljes várakozás, WTS-feliratkozás és lezárási felszabadítás sikeres. Ehhez elkülönített adatprofil és NAS-klienshívást tiltó teszthelyettesítő tartozott.
-- A Windows és Android natív próbák képei megtekintve. Csak helyi, szintetikus plakátok voltak a próbákban.
-- Élő NAS-teszt nem futott. Nem került új függőség vagy jogosultság a projektekbe.
-
-Kézzel még ellenőrizendő / nem futtatott próbák
-Valósidejű 10 perces kivárás; tényleges Windows-képernyőzár/alvás és feloldás; fizikai Android készülékek, külső lejátszó/PiP és különböző gyártói életciklus-kezelés; forgatás és többmonitoros/DPI-váltás; a kézmozdulatok vizuális értékelése valódi borítókkal. Csomagolt Windows EXE és nyilvános Android release APK ebből a változtatásból nem készült. A 600 másodperces állapotkezelést hamis órával is ellenőriztem, nem valódi tízperces várakozással.
-
-Módosított vagy új projektfájlok
-- SynoStream_1.112.py
-- android/app/src/main/java/hu/synostream/android/MainActivity.java
-- android/app/src/main/java/hu/synostream/android/StreamActivity.java
-- android/app/src/main/java/hu/synostream/android/StreamService.java
-- build_windows.ps1
-- android/app/src/androidTest/java/hu/synostream/android/PosterWorkerUiTest.java
-- android/app/src/main/java/hu/synostream/android/PosterWorkerController.java
-- android/app/src/main/java/hu/synostream/android/PosterWorkerLayer.java
-- android/app/src/main/java/hu/synostream/android/PosterWorkerState.java
-- android/app/src/main/res/raw/poster_worker.json
-- android/app/src/test/java/hu/synostream/android/PosterWorkerStateTest.java
-- android/app/src/test/resources/poster_worker_pose.json
-- assets/poster_worker.json
-- synostream_poster_worker.py
-- synostream_poster_worker_state.py
-- tests/poster_worker_pose.json
-- tests/test_poster_worker.py
-- PLAKATRAGASZTO_ELLENORZES.txt (ez a jegyzőkönyv)
-
-Új grafika forrása: beépített imagegen, a felhasználó által elfogadott látványterv alapján. Prompt: hat különálló, fényes minifigura-alkatrész 3×2 képlapon; piros sisak, sárga mosolygó fej, narancs mellény/láb, kék kar, sárga C-kéz, logó és szöveg nélkül, átlátszó háttér.
-További módosított fájlok: assets/poster_worker.png; android/app/src/main/res/raw/poster_worker_image.png.
-
-Android képlap: a rendszer automatikus képsűrűség szerinti átméretezése ki van kapcsolva (inScaled=false), így a közös JSON kivágási koordinátái minden DPI-n azonosak. A készülékteszt a 1536×1024 méretet és az átlátszó hátteret is ellenőrzi. Az első hideg emulátorindításnál System UI és Google kereső ANR miatt hiányzott a fókusz; a bemelegedett környezeten a próbát megismételtük.
-
-Végső Android-próba az átméretezés javítása után: PosterWorkerUiTest OK (2 tests), 26,118 s. A kirajzolt képkockán a teljes figura megtekintve. A testReleaseUnitTest, lintRelease, assembleDebug, assembleDebugAndroidTest újra sikeres. A debug APK kizárólag a helyi tesztemulátorra került.
-
-1.112 / 0.5.30 kiadás előtti hibajavítások:
-- Reprodukált Windows-hiba: a Ctrl+Shift+Alt+L keresőmezőbe gépelhetett és a továbbterjedő billentyűelengedés megszakíthatta a jelenetet. A kombináció saját eseményei célzottan kezelve; az egyéb bemenet változatlanul továbbadódik. Új regressziós teszt keresőfókusszal.
-- Android: egy már felszabadított vezérlő késői bind hívásakor újra nézethivatkozást és figyelőket tarthatott meg. A felszabadított vezérlő nem kapcsolódhat új nézethez. Készülékteszt ellenőrzi.
-- A kiadáshoz új verziószám és Android versionCode 35 tartozik; a meglévő Android aláírás marad.
-- GitHub-publikálás ehhez a lépéshez nincs kérve.
+Funkciófájlok: synostream_poster_worker.py, synostream_poster_worker_state.py, assets/poster_worker.json, assets/poster_worker.png; Android PosterWorkerController.java, PosterWorkerLayer.java, PosterWorkerState.java és res/raw/poster_worker*; kapcsolódó Windows/Android tesztek. Ebben a kiadásban csak a Windows billentyűkezelése és tesztjei, a kiadási verziók, a tesztek belépőfájl-hivatkozásai és a kiadási jegyzet változtak.
