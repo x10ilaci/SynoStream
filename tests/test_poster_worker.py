@@ -27,6 +27,9 @@ def test_shared_3d_art_and_real_frames():
   for i in range(count):
    name=f'{clip}/{i:03}.png';data=(root/'assets/worker3d'/name).read_bytes();assert data==(root/'android/app/src/main/assets/worker3d'/name).read_bytes()
    image=QImage(str(root/'assets/worker3d'/name));assert image.width()==art["size"][0] and image.height()==art["size"][1] and image.hasAlphaChannel() and image.pixelColor(0,0).alpha()==0
+   # The larger smoothing tool must fit every pose, including left-side work.
+   assert all(image.pixelColor(x,y).alpha()==0 for y in (0,image.height()-1) for x in range(image.width())),name
+   assert all(image.pixelColor(x,y).alpha()==0 for x in (0,image.width()-1) for y in range(image.height())),name
 
 @pytest.fixture
 def gallery(media,app,tmp_path,monkeypatch):

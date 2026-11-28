@@ -1,11 +1,11 @@
 {
   "kind": "prerendered_3d",
   "size": [
-    384,
+    448,
     480
   ],
   "anchor": [
-    192,
+    224,
     429
   ],
   "pixels_per_unit": 4.5,

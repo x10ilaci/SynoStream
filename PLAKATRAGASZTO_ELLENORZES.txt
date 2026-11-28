@@ -4,7 +4,7 @@ A jóváhagyott referencia szerint átdolgozott valódi térbeli modell: eredeti
 
 A fordulás valódi, külön nézeteket renderelő 3D forgatás. A teljes figura mérete állandó; nincs síkbeli tükrözés, összenyomás vagy oda-vissza billenés. A karakter balra távozáskor balra néz. Az alkalmazás nem használ futás közbeni 3D-t vagy új függőséget.
 
-Mindkét platform ugyanazt a 244 helyi, átlátszó 384x480 PNG-képkockát használja. Manifest: assets/poster_worker.json; Windows: assets/worker3d; Android: app/src/main/assets/worker3d. A névleges magasság a célplakát magasságának 52%-a; a képek gyorsítótára legfeljebb 16 képet tart.
+Mindkét platform ugyanazt a 244 helyi, átlátszó 448x480 PNG-képkockát használja. Manifest: assets/poster_worker.json; Windows: assets/worker3d; Android: app/src/main/assets/worker3d. A névleges magasság a célplakát magasságának 52%-a; a képek gyorsítótára legfeljebb 16 képet tart.
 
 Előhívás Windowson: az aktív alkalmazás filmes plakátnézetében gyorsan L E G O, illetve a négy gomb együttes lenyomása. Szövegszerkesztőben a szó normál szövegbevitel. Nyomva tartás egyszer aktivál; újabb előhívás újraindít. Látható filmplakát szükséges.
 Android: DEBUG buildben a synostream.posterWorkerPreview Intent extra indít fejlesztői próbát; release APK-ban ez letiltott. Automatikusan mindkét platformon 600 másodperc inaktivitás után jelenhet meg. A néma jelenet 10 másodperc. Aktivitás, navigáció, görgetés, méretváltozás és háttérbe kerülés megszakítja; lejátszás, zárolás és párbeszédablak tiltja.
