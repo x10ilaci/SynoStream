@@ -1,7 +1,7 @@
 # SynoStream is a Windows media-library and playback application.
 # Copyright (C) 2026 Lőrincz László
 # SPDX-License-Identifier: GPL-3.0-only
-# Modified version: SynoStream 1.111, 2026-11-11.
+# Modified version: SynoStream 1.112, 2026-11-11.
 #
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -1237,9 +1237,9 @@ except DataDirectoryInUse:
 recover_settings_transaction(BASE_DIR)
 if __name__ == '__main__' and '--smoke-test' not in sys.argv and '--updated-from' not in sys.argv:
     from synostream_updates import launch_pending_update
-    if launch_pending_update('1.111', sys.executable, BASE_DIR):
+    if launch_pending_update('1.112', sys.executable, BASE_DIR):
         raise SystemExit(0)
-backup_before_upgrade(BASE_DIR, "1.111")
+backup_before_upgrade(BASE_DIR, "1.112")
 if os.path.isfile(os.path.join(BASE_DIR, "media_library.db")):
     with contextlib.closing(sqlite3.connect(os.path.join(BASE_DIR, "media_library.db"))) as _preflight:
         if _preflight.execute("PRAGMA user_version").fetchone()[0] > 1:
@@ -1277,7 +1277,7 @@ CARD_SIZE_PRESETS = {
 }
 
 # Minden további alkalmazásmódosításnál a verzió tizedes utáni száma növekszik.
-APP_VERSION = "1.111"
+APP_VERSION = "1.112"
 MAX_POSTER_CACHE_BYTES = 512 * 1024 * 1024
 BACKUP_FORMAT_VERSION = 1
 POSTER_CACHE_LOCK = threading.RLock()
@@ -7336,6 +7336,7 @@ class MediaCard(QFrame):
         _, _, width, height = CARD_SIZE_PRESETS[self.card_size]
         pixmap = load_pixmap(item.get("poster"), width, height)
         self.poster_label.clear()
+        self.poster_label.setProperty("synostream_real_poster",pixmap is not None and not pixmap.isNull())
         if pixmap is not None:
             self.poster_label.setPixmap(pixmap)
         else:
@@ -8517,6 +8518,9 @@ class DSVideoWindow(QMainWindow):
             self.status_lbl.setText(message)
         else:
             self.start_library_scan(last_library)
+
+        from synostream_poster_worker import PosterWorkerController
+        self.poster_worker=PosterWorkerController(self,lambda item: type(item.get("is_movie")) in (bool,int) and item.get("is_movie")==1,playback_in_progress)
 
     def show_downloads(self):
         for button in self.library_buttons.values():

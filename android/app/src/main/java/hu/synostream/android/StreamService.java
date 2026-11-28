@@ -16,6 +16,7 @@ import java.util.concurrent.*;
 public final class StreamService extends Service {
     public static volatile Map<Long,Byte> audioPatch=Map.of();public static volatile Uri readyUri;public static volatile String readyPath="";
     private final StreamActivity traffic=new StreamActivity();private static volatile StreamActivity currentTraffic;
+    static long playbackQuietAt(){StreamActivity t=currentTraffic;return t==null?0:t.quietAt();}
     static boolean playbackActive(){StreamActivity t=currentTraffic;return t!=null&&t.active(android.os.SystemClock.elapsedRealtime());}
     private volatile boolean running;private volatile StreamIdentity identity=new StreamIdentity("","");
     private volatile long lastRequest;private final ScheduledExecutorService idle=Executors.newSingleThreadScheduledExecutor();

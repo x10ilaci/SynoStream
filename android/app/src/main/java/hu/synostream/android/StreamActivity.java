@@ -6,5 +6,7 @@ final class StreamActivity {
  synchronized void touch(long now){last=now;}
  synchronized void begin(long now){requests++;last=now;}
  synchronized void end(long now){requests=Math.max(0,requests-1);last=now;}
+ // Read-only deadline for UI observers; request and playback state are unchanged.
+ synchronized long quietAt(){return requests>0?Long.MAX_VALUE:last>=0?last+GRACE:0;}
  synchronized boolean active(long now){return requests>0||last>=0&&now>=last&&now-last<GRACE;}
 }
