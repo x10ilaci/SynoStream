@@ -8,7 +8,7 @@ A kész alkalmazásokhoz nincs szükség fejlesztőkörnyezetre. Ez az oldal a f
 
 | Hely | Tartalom |
 |---|---|
-| `SynoStream_1.110.py` és `synostream_*.py` | Windows alkalmazás és közös feladatokat ellátó Python-modulok |
+| `SynoStream_<verzió>.py` és `synostream_*.py` | Windows alkalmazás és közös feladatokat ellátó Python-modulok |
 | `tests/` | Windows-regressziós tesztek |
 | `assets/`, `licenses/` | Saját vizuális eszközök és licenctájékoztatók |
 | `android/` | Natív Java Android-alkalmazás |
@@ -23,13 +23,14 @@ Windows 10/11, Python 3.13. A tár gyökerében:
 
 ```powershell
 py -3.13 -m pip install -r requirements.txt -r requirements-dev.txt
-py -3.13 SynoStream_1.110.py
+$version = (Get-Content release_version.txt -Raw).Trim()
+py -3.13 "SynoStream_$version.py"
 ```
 
 Tesztek:
 
 ```powershell
-py -3.13 -m pytest -q
+py -3.13 -m pytest -q tests
 ```
 
 EXE készítése:

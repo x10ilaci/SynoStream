@@ -2,7 +2,15 @@
 
 [Fejlesztői útmutató](docs/DEVELOPMENT.md) · [Kiadási és aláírási politika](CODE_SIGNING_POLICY.md)
 
-## Legutóbbi dokumentált eredmények
+## Aktuális kiadás: Windows 1.116 / Android 0.5.32
+
+2026-11-28: 978 Windows-teszt sikeres, 6 környezetfüggően kihagyva; 673 Android JVM-teszt, 38 Android kiadási Python-teszt és lintRelease sikeres. A csomagolt EXE indulása, a release APK manifestje/aláírása, a publikált fájlok SHA256-értékei és a két frissítési csatorna ellenőrzöttek.
+
+A [GitHub Actions kiadási futása](https://github.com/x10ilaci/SynoStream/actions/runs/46171669045) sikeres. [Részletes kiadási jelentés](docs/RELEASE-1.116.md).
+
+[GitHub-kiadások, letöltések és beállítások ellenőrzése](docs/GITHUB_STATUS.md).
+
+## Korábbi dokumentált eredmények
 
 2026-11-22-i állapot; ezek a megnevezett kiadások ellenőrzései, nem minden későbbi commitra vonatkozó garanciák.
 
@@ -25,7 +33,7 @@ A tár gyökerében, Python 3.13-mal:
 
 ```powershell
 py -3.13 -m pip install -r requirements.txt -r requirements-dev.txt
-py -3.13 -m pytest -q
+py -3.13 -m pytest -q tests
 ```
 
 A tesztek elkülönített adatmappát, szintetikus médiaadatokat és helyi fake NAS-végpontokat használnak. A valódi MPV-t vagy natív Windows-felületet igénylő esetek további előfeltételekhez kötöttek. A dekódolási próbához a `SYNOSTREAM_TEST_MPV` környezeti változóban adható meg egy telepített `mpv.exe`.
