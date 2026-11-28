@@ -136,6 +136,17 @@ def test_old_shortcut_no_longer_activates(gallery,app):
 def test_playback_blocks_letter_chord(gallery,app):
  w,page,c=gallery;c.playing=lambda:True;press_chord(w);release_chord(w);assert c.overlay is None
 
+def test_sequential_lego_on_gallery_starts_and_survives_release(gallery,app):
+ w,page,c=gallery;w.setFocus();assert QApplication.instance().focusWidget() is w
+ QTest.keyClicks(w,'lego');assert c.overlay is not None
+ c.frame();assert c.overlay is not None
+
+def test_sequential_code_times_out_and_does_not_trigger_in_editor(gallery,app):
+ w,page,c=gallery;w.setFocus();QTest.keyClicks(w,'le');c.code_at=c.clock()-2
+ QTest.keyClicks(w,'go');assert c.overlay is None
+ page.search_box.setFocus();QTest.keyClicks(page.search_box,'lego')
+ assert page.search_box.text()=='lego' and c.overlay is None
+
 def test_os_keyup_stamp_precedes_qt_dispatch_without_cancelling_chord(gallery,app,monkeypatch):
  import synostream_poster_worker as worker
  w,page,c=gallery;stamp=[100];now=[10.]

@@ -1,4 +1,4 @@
-Plakátragasztó munkás – Windows 1.114 / Android 0.5.31
+Plakátragasztó munkás – Windows 1.115 / Android 0.5.31
 
 Windows előhívás: L+E+G+O együttes lenyomása, tetszőleges sorrendben. A négy billentyű elengedése után ismét aktiválható. Nyomva tartás és automatikus billentyűismétlés egyszer aktivál. A korábbi Ctrl+Shift+Alt+L és fejlesztői Ctrl+Shift+Alt+P megszűnt.
 A sima „lego” szó begépelése nem aktivál. A teljes kombináció karakterei nem kerülnek a fókuszban lévő keresőmezőbe; a részleges kombináció normál gépelésként továbbadódik.
@@ -12,4 +12,6 @@ A csomagolt EXE indulási, grafika- és modulazonossági, valamint adatvédelmi 
 
 Funkciófájlok: synostream_poster_worker.py, synostream_poster_worker_state.py, assets/poster_worker.json, assets/poster_worker.png; Android PosterWorkerController.java, PosterWorkerLayer.java, PosterWorkerState.java és res/raw/poster_worker*; kapcsolódó Windows/Android tesztek. Ebben a kiadásban csak a Windows billentyűkezelése és tesztjei, a kiadási verziók, a tesztek belépőfájl-hivatkozásai és a kiadási jegyzet változtak.
 
-1.114: valódi Windows-billentyűbemenettel reprodukált és javított időzítési hiba. A LastInputInfo megváltozhat, mielőtt Qt kézbesíti a kombináció saját felengedési eseményét. A jelenet rövid ideig lehetőséget ad ennek feldolgozására, de a külső bemenet tartós eltérése továbbra is megszakít. Új regressziós teszt ellenőrzi mindkét ágat.
+1.115: valódi Windows-billentyűbemenettel reprodukált és javított időzítési hiba. A LastInputInfo megváltozhat, mielőtt Qt kézbesíti a kombináció saját felengedési eseményét. A jelenet rövid ideig lehetőséget ad ennek feldolgozására, de a külső bemenet tartós eltérése továbbra is megszakít. Új regressziós teszt ellenőrzi mindkét ágat.
+
+1.115: a plakátnézet üres részére kattintva az L, E, G, O gyors egymás utáni lenyomásával is indul a próba. A keresőmezőben ez továbbra is szövegbevitel. A négygombos kombináció megmarad. Kézi próbánál részben látható plakát is használható; célpont hiányában visszajelzés látszik.

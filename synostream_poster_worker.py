@@ -10,7 +10,7 @@ import weakref
 from PyQt6.QtCore import QObject,QEvent,QTimer,Qt,QRect,QPoint,QAbstractNativeEventFilter
 from PyQt6.QtGui import QPainter,QColor,QPen,QPolygonF,QPixmap,QKeyEvent
 from PyQt6.QtCore import QPointF,QRectF
-from PyQt6.QtWidgets import QApplication,QWidget,QDialog
+from PyQt6.QtWidgets import QApplication,QWidget,QDialog,QLineEdit,QTextEdit,QPlainTextEdit,QToolTip
 from synostream_poster_worker_state import IdleGate,pose,travel
 
 class LetterChord:
@@ -126,6 +126,7 @@ class PosterWorkerController(QObject):
         super().__init__(window);self.owner=weakref.ref(window);self.is_movie=is_movie;self.playing=playing
         self.last_mouse=None;self.clock=clock;self.gate=IdleGate(clock);self.locked=False;self.target=None;self.overlay=None;self.page=None;self.closed=False
         self.letters=LetterChord(self.preview)
+        self.code='';self.code_at=0.;self.manual_scene=False
         self.idle=QTimer(self);self.idle.setSingleShot(True);self.idle.timeout.connect(self.maybe_start)
         self.check=QTimer(self);self.check.setSingleShot(True);self.check.timeout.connect(self.sync)
         self.frames=QTimer(self);self.frames.setInterval(33);self.frames.timeout.connect(self.frame)
@@ -146,7 +147,7 @@ class PosterWorkerController(QObject):
         if any(isinstance(v,QDialog) and v.isVisible() for v in app.topLevelWidgets()):return False
         page=w.library_pages.get(w.current_library_key)
         return page is not None and w.stack.currentWidget() is page and page.isVisible() and page.isEnabled()
-    def state_changed(self,*args):self.letters.reset();self.activity();self.defer()
+    def state_changed(self,*args):self.code='';self.letters.reset();self.activity();self.defer()
     def defer(self):
         if not self.closed and not self.check.isActive():self.check.start(0)
     def activity(self,*args):
@@ -171,7 +172,7 @@ class PosterWorkerController(QObject):
             self.activity()
         if not allowed:self.stop_scene()
         self.arm()
-    def candidates(self):
+    def candidates(self,partial=False):
         if self.page is None:return []
         vp=self.page.scroll.viewport();result=[]
         for record in tuple(self.page._visible_records):
@@ -180,6 +181,7 @@ class PosterWorkerController(QObject):
             label=card.poster_label
             if label.property("synostream_real_poster") is not True or label.pixmap() is None or label.pixmap().isNull():continue
             rect=QRect(label.mapTo(vp,QPoint()),label.size())
+            if partial:rect=rect.intersected(vp.rect())
             if rect.width()<70 or rect.height()<100 or not vp.rect().contains(rect):continue
             margin=40*rect.height()*.34/90
             if rect.left()<margin and vp.width()-rect.right()<margin:continue
@@ -193,9 +195,14 @@ class PosterWorkerController(QObject):
         os_input=windows_input()
         if not preview and os_input is not None and os_input[0]<self.gate.DELAY:
             self.gate.deadline=self.clock()+self.gate.DELAY-os_input[0];self.arm();return False
-        choices=self.candidates()
-        if not choices:self.gate.activity();self.arm();return False
+        choices=self.candidates(preview)
+        if not choices:
+            self.gate.activity();self.arm()
+            if preview:
+                w=self.owner();QToolTip.showText(w.mapToGlobal(w.rect().center()),'A próbához nyiss meg egy filmes plakátnézetet, ahol látszik legalább egy borító.',w)
+            return False
         if not (self.gate.preview() if preview else self.gate.start()):self.arm();return False
+        self.manual_scene=bool(preview)
         label,rect,identity,key=random.choice(choices);self.target=(weakref.ref(label),QRect(rect),identity,key)
         self.overlay=WorkerOverlay(self.page.scroll.viewport(),self.art);self.overlay.setGeometry(self.page.scroll.viewport().rect());self.overlay.poster=QRect(rect);self.overlay.side=1 if rect.left()>=40*rect.height()*.34/90 else -1
         self.scene_input=os_input[1] if os_input else None;self.pending_input=None;self.started=self.clock();self.overlay.show();self.overlay.raise_();self.idle.stop();self.frames.start();self.frame();return True
@@ -212,7 +219,7 @@ class PosterWorkerController(QObject):
         valid=False
         if self.eligible() and self.target and self.page:
             label=self.target[0]()
-            for candidate,rect,identity,key in self.candidates():
+            for candidate,rect,identity,key in self.candidates(self.manual_scene):
                 if candidate is label and (rect,identity,key)==self.target[1:]:valid=True;break
         os_input=windows_input()
         if os_input is not None and self.scene_input is not None and os_input[1]!=self.scene_input:
@@ -234,6 +241,18 @@ class PosterWorkerController(QObject):
         if self.closed:return False
         if self.letters.replaying:return False
         kind=event.type();w=self.owner()
+        if kind==QEvent.Type.KeyPress and not event.isAutoRepeat() and self.eligible() and event.modifiers()==Qt.KeyboardModifier.NoModifier:
+            editors=(QLineEdit,QTextEdit,QPlainTextEdit)
+            editing=isinstance(watched,editors) or isinstance(QApplication.instance().focusWidget(),editors)
+            if not editing and not self.letters.fired:
+                value=chr(event.key()) if event.key() in LetterChord.KEYS else ''
+                if self.clock()-self.code_at>1.5:self.code=''
+                self.code=(self.code+value) if value and 'LEGO'.startswith(self.code+value) else ('L' if value=='L' else '')
+                self.code_at=self.clock()
+                if self.code=='LEGO':
+                    self.code='';self.letters.pending.clear();self.letters.held.add(event.key());self.letters.fired=True
+                    self.preview();event.accept();return True
+            elif editing:self.code=''
         if kind in (QEvent.Type.KeyPress,QEvent.Type.KeyRelease,QEvent.Type.ShortcutOverride):
             if kind==QEvent.Type.KeyPress and not event.isAutoRepeat() and not self.letters.fired:self.activity()
             if self.letters.filter(watched,event,self.eligible()):
@@ -241,10 +260,11 @@ class PosterWorkerController(QObject):
                 if current is not None:self.scene_input=current[1]
                 self.pending_input=None
                 event.accept();return True
-        elif kind==QEvent.Type.FocusOut:self.letters.reset()
+        elif kind==QEvent.Type.FocusOut:self.code='';self.letters.reset()
         if kind in (QEvent.Type.MouseMove,QEvent.Type.MouseButtonPress,QEvent.Type.MouseButtonRelease,QEvent.Type.Wheel,QEvent.Type.KeyPress,QEvent.Type.KeyRelease,QEvent.Type.Shortcut,QEvent.Type.ShortcutOverride,QEvent.Type.TouchBegin,QEvent.Type.TouchUpdate,QEvent.Type.TouchEnd):
             if kind!=QEvent.Type.MouseMove or event.globalPosition().toPoint()!=self.last_mouse:
                 if kind==QEvent.Type.MouseMove:self.last_mouse=event.globalPosition().toPoint()
+                if kind not in (QEvent.Type.KeyPress,QEvent.Type.KeyRelease,QEvent.Type.ShortcutOverride):self.code=''
                 self.letters.reset()
                 self.activity()
                 self.defer()
