@@ -8,8 +8,8 @@ android {
         applicationId 'hu.synostream.android'
         minSdk 26
         targetSdk 36
-        versionCode 36
-        versionName '0.5.31'
+        versionCode 37
+        versionName '0.5.32'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs { debug { storeFile file(System.getProperty("user.home") + "/.android/debug.keystore") } }

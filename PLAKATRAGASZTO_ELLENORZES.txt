@@ -1,17 +1,16 @@
-Plakátragasztó munkás – Windows 1.115 / Android 0.5.31
+Plakátragasztó – Windows 1.116 / Android 0.5.32
 
-Windows előhívás: L+E+G+O együttes lenyomása, tetszőleges sorrendben. A négy billentyű elengedése után ismét aktiválható. Nyomva tartás és automatikus billentyűismétlés egyszer aktivál. A korábbi Ctrl+Shift+Alt+L és fejlesztői Ctrl+Shift+Alt+P megszűnt.
-A sima „lego” szó begépelése nem aktivál. A teljes kombináció karakterei nem kerülnek a fókuszban lévő keresőmezőbe; a részleges kombináció normál gépelésként továbbadódik.
-Csak az aktív, előtérben lévő SynoStream filmes plakátnézetében indulhat, ténylegesen látható plakáttal. Lejátszás, párbeszédablak, háttér és zárolás tiltja. Normál aktivitás, görgetés, navigáció és méretváltozás megszakítja. Teljes várakozás indul a jelenet után és visszatéréskor.
-Alapértelmezett késleltetés mindkét platformon 600 másodperc, a néma jelenet 10 másodperc.
-Android: az automatikus jelenet változatlan. DEBUG buildben az egyszer használatos synostream.posterWorkerPreview Intent extra indíthat fejlesztői próbát; a terjesztett release APK ezt figyelmen kívül hagyja.
+A jóváhagyott referencia szerint átdolgozott valódi térbeli modell: eredeti arc- és mellénynyomat, rövidebb hengeres fej, piros sisak, narancssárga trapéztörzs, kék merev karok, lekerekített sárga C-kezek és nagyobb, világos simítólap. Nincs külön külső vállkorong és könyökízület. A karok a rögzített vállforgáspont körül mozognak.
 
-Célzott Windows-próba: 33 sikeres teszt. Külön ellenőrzött a tetszőleges sorrend, nyomva tartás, felengedés, ismételt indítás, szövegbevitel, részleges kombináció, fókuszváltás, lejátszási tiltás és a korábbi kombináció megszüntetése. Az új várakozáskezelés órával szimulált; tényleges 10 perces kivárás nincs állítva.
-A csomagolt EXE indulási, grafika- és modulazonossági, valamint adatvédelmi vizsgálata külön ELLENORZES.txt jegyzőkönyvbe kerül a Letöltések kiadási mappájában. Az APK build_release.ps1 és verify_release.py segítségével készül, a korábbi tanúsítvánnyal.
-Élő NAS-teszt nincs. Fizikai Android-készülék, valódi Windows-zár/alvás és többmonitoros DPI-váltás kézi ellenőrzést igényel. GitHub-publikálás nincs kérve.
+A fordulás valódi, külön nézeteket renderelő 3D forgatás. A teljes figura mérete állandó; nincs síkbeli tükrözés, összenyomás vagy oda-vissza billenés. A karakter balra távozáskor balra néz. Az alkalmazás nem használ futás közbeni 3D-t vagy új függőséget.
 
-Funkciófájlok: synostream_poster_worker.py, synostream_poster_worker_state.py, assets/poster_worker.json, assets/poster_worker.png; Android PosterWorkerController.java, PosterWorkerLayer.java, PosterWorkerState.java és res/raw/poster_worker*; kapcsolódó Windows/Android tesztek. Ebben a kiadásban csak a Windows billentyűkezelése és tesztjei, a kiadási verziók, a tesztek belépőfájl-hivatkozásai és a kiadási jegyzet változtak.
+Mindkét platform ugyanazt a 244 helyi, átlátszó 384x480 PNG-képkockát használja. Manifest: assets/poster_worker.json; Windows: assets/worker3d; Android: app/src/main/assets/worker3d. A névleges magasság a célplakát magasságának 52%-a; a képek gyorsítótára legfeljebb 16 képet tart.
 
-1.115: valódi Windows-billentyűbemenettel reprodukált és javított időzítési hiba. A LastInputInfo megváltozhat, mielőtt Qt kézbesíti a kombináció saját felengedési eseményét. A jelenet rövid ideig lehetőséget ad ennek feldolgozására, de a külső bemenet tartós eltérése továbbra is megszakít. Új regressziós teszt ellenőrzi mindkét ágat.
+Előhívás Windowson: az aktív alkalmazás filmes plakátnézetében gyorsan L E G O, illetve a négy gomb együttes lenyomása. Szövegszerkesztőben a szó normál szövegbevitel. Nyomva tartás egyszer aktivál; újabb előhívás újraindít. Látható filmplakát szükséges.
+Android: DEBUG buildben a synostream.posterWorkerPreview Intent extra indít fejlesztői próbát; release APK-ban ez letiltott. Automatikusan mindkét platformon 600 másodperc inaktivitás után jelenhet meg. A néma jelenet 10 másodperc. Aktivitás, navigáció, görgetés, méretváltozás és háttérbe kerülés megszakítja; lejátszás, zárolás és párbeszédablak tiltja.
 
-1.115: a plakátnézet üres részére kattintva az L, E, G, O gyors egymás utáni lenyomásával is indul a próba. A keresőmezőben ez továbbra is szövegbevitel. A négygombos kombináció megmarad. Kézi próbánál részben látható plakát is használható; célpont hiányában visszajelzés látszik.
+A forrás ellenőrzése: 40 célzott Windows-teszt; Android testReleaseUnitTest és lintRelease. A csomagolás utáni képkocka- és terjesztési ellenőrzés külön jegyzőkönyvben a Letöltések kiadási mappájában található.
+
+Kézzel ellenőrizendő: fizikai Android-készülék, tényleges 10 perces várakozás, többmonitoros DPI-váltás és valódi Windows-zár/alvás. Élő NAS-teszt nem történt. A NAS-, felismerési, párosítási és lejátszási logika változatlan. GitHubra nincs feltöltés ebben a körben.
+
+Fő változott fájlok: synostream_poster_worker.py, synostream_poster_worker_state.py, synostream_worker_3d.py, assets/poster_worker.json, assets/worker3d/*, build_windows.ps1; Android MainActivity.java, PosterWorkerController.java, PosterWorkerLayer.java, PosterWorkerState.java, PosterWorkerMotion3d.java, res/raw/poster_worker.json, assets/worker3d/*; kapcsolódó Windows/Android tesztek és kiadási metaadatok. A korábbi síkbeli képatlasz helyett a térbeli nézetekből készült bank kerül a csomagokba.

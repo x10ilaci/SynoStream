@@ -20,18 +20,13 @@ def test_activity_completion_repetition_and_disposal():
  now[0]=1202;assert g.start();now[0]=1212;g.finish();assert g.deadline==1812 and not g.running
  now[0]=1812;assert g.start();g.dispose();now[0]=99999;g.environment(True);assert not g.start() and not g.preview()
 
-def test_shared_art_and_choreography():
- root=Path(__file__).resolve().parents[1];a=(root/'assets/poster_worker.json').read_bytes();assert a==(root/'android/app/src/main/res/raw/poster_worker.json').read_bytes();assert len(a)<10000
- assert set(json.loads(a)['parts'])=={'left_leg','right_leg','left_arm','body','head','right_arm'}
- sheet=root/'assets/poster_worker.png';assert sheet.read_bytes()==(root/'android/app/src/main/res/raw/poster_worker_image.png').read_bytes()
- image=QImage(str(sheet));assert image.hasAlphaChannel() and image.pixelColor(0,0).alpha()==0
- for part in json.loads(a)['parts'].values():assert image.rect().contains(__import__('PyQt6.QtCore',fromlist=['QRect']).QRect(*part['source']))
- assert pose(1)['direction']==1 and pose(9)['direction']==-1
- assert pose(3)['roller'] and pose(6)['press'] and pose(7.7)['inspect']
- assert pose(2.3)['arm']!=pose(2.6)['arm'];assert pose(1)['stride']!=pose(1.2)['stride']
- assert travel(0,800,200,1)<0 and travel(10,800,200,1)<0
- assert travel(2,800,200,1)==travel(7,800,200,1)
- assert travel(7.4,800,200,1)==travel(8,800,200,1)
+def test_shared_3d_art_and_real_frames():
+ root=Path(__file__).resolve().parents[1];a=(root/'assets/poster_worker.json').read_bytes();assert a==(root/'android/app/src/main/res/raw/poster_worker.json').read_bytes();art=json.loads(a)
+ assert art['kind']=='prerendered_3d' and art['rig']['elbow_joints']==0 and art['rig']['root_scale']==[1,1,1]
+ for clip,count in art['clips'].items():
+  for i in range(count):
+   name=f'{clip}/{i:03}.png';data=(root/'assets/worker3d'/name).read_bytes();assert data==(root/'android/app/src/main/assets/worker3d'/name).read_bytes()
+   image=QImage(str(root/'assets/worker3d'/name));assert image.width()==art["size"][0] and image.height()==art["size"][1] and image.hasAlphaChannel() and image.pixelColor(0,0).alpha()==0
 
 @pytest.fixture
 def gallery(media,app,tmp_path,monkeypatch):
@@ -204,3 +199,31 @@ def test_partial_chord_flushes_on_other_key_and_focus_change(gallery,app):
  assert target.text()=='la' and c.overlay is None
  target.clear();QTest.keyPress(target,Qt.Key.Key_E);c.letters.reset();QTest.keyRelease(target,Qt.Key.Key_E)
  assert target.text()=='e' and c.overlay is None
+
+def test_3d_turns_are_monotone_and_keep_head_volume():
+ root=Path(__file__).resolve().parents[1];art=json.loads((root/'assets/poster_worker.json').read_text())
+ for clip,angles in art['turn_angles'].items():
+  assert angles[-1]==-90 and all(a>=b for a,b in zip(angles,angles[1:]))
+  widths=[]
+  for i in range(art['clips'][clip]):
+   image=QImage(str(root/'assets/worker3d'/clip/f'{i:03}.png'))
+   xs=[x for y in range(int(image.height()*.0375),int(image.height()*.390625)) for x in range(image.width()) if image.pixelColor(x,y).alpha()>100]
+   assert xs; widths.append(max(xs)-min(xs)+1)
+  assert min(widths)>max(widths)*.7
+
+@pytest.mark.parametrize('side',[-1,1])
+def test_3d_actor_faces_travel_and_only_turns_while_stopped(side):
+ from synostream_worker_3d import actor_x,frame_plan
+ for i in range(1,1000):
+  t=i/100;clip,index=frame_plan(t,200,1,400,side);v=actor_x(t+.00001,200,1,400,side)-actor_x(t,200,1,400,side)
+  if t<2:assert clip=='walk_right' and v>0
+  elif t>=8:assert clip=='walk_left' and v<0
+  else:assert abs(v)<.00001
+  if 7<=t<8:assert clip.startswith('turn_')
+
+def test_3d_walk_phase_follows_distance_and_turn_does_not_restart():
+ from synostream_worker_3d import frame_plan
+ assert frame_plan(1,200,1,400,1)!=frame_plan(1,350,1,550,1)
+ for side in [-1,1]:
+  indexes=[frame_plan(7+i/100,200,1,400,side)[1] for i in range(100)]
+  assert indexes==sorted(indexes) and indexes[0]==0 and indexes[-1]==31

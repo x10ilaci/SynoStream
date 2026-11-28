@@ -86,7 +86,7 @@
       "direction": 1,
       "stride": 0,
       "bob": 0,
-      "arm": -5.543079633869565,
+      "arm": -20.771539816934784,
       "other_arm": 12,
       "head": 0,
       "roller": false,
@@ -102,7 +102,7 @@
       "direction": 1,
       "stride": 0,
       "bob": 0,
-      "arm": 1.2060422022812967,
+      "arm": -17.396978898859352,
       "other_arm": 12,
       "head": 0,
       "roller": false,
@@ -125,7 +125,7 @@
       "press": false,
       "inspect": true
     },
-    "x": 122.75
+    "x": 126.25
   },
   {
     "t": 7.7,

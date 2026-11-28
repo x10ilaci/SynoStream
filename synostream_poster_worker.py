@@ -7,11 +7,13 @@ from pathlib import Path
 import random
 import time
 import weakref
+from collections import OrderedDict
 from PyQt6.QtCore import QObject,QEvent,QTimer,Qt,QRect,QPoint,QAbstractNativeEventFilter
 from PyQt6.QtGui import QPainter,QColor,QPen,QPolygonF,QPixmap,QKeyEvent
 from PyQt6.QtCore import QPointF,QRectF
 from PyQt6.QtWidgets import QApplication,QWidget,QDialog,QLineEdit,QTextEdit,QPlainTextEdit,QToolTip
-from synostream_poster_worker_state import IdleGate,pose,travel
+from synostream_poster_worker_state import IdleGate
+from synostream_worker_3d import actor_x,frame_plan
 
 class LetterChord:
     """Recognize simultaneous letters without typing the chord into focused editors."""
@@ -65,38 +67,31 @@ def windows_input():
 
 class WorkerOverlay(QWidget):
     def __init__(self,parent,art):
-        super().__init__(parent);self.art=art;self.seconds=0.;self.poster=QRect();self.side=1
-        self.sheet=QPixmap(str(Path(__file__).resolve().parent/'assets'/art['sheet']))
+        super().__init__(parent);self.art=art;self.seconds=0.;self.poster=QRect();self.side=1;self.cache=OrderedDict()
+        self.directory=Path(__file__).resolve().parent/'assets/worker3d'
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus);self.hide()
+    def image(self,clip,index):
+        key=(clip,index)
+        if key not in self.cache:
+            self.cache[key]=QPixmap(str(self.directory/clip/f'{index:03}.png'))
+            if len(self.cache)>16:self.cache.popitem(last=False)
+        self.cache.move_to_end(key);return self.cache[key]
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        r=self.poster;t=self.seconds;s=r.height()*.34/90;state=pose(t)
-        if 2<=t<7:
-            fold=18*s*(1. if t<6.4 else max(0.,(7-t)/.6))
-            corner=r.left() if self.side==1 else r.right()
+        r=self.poster;t=self.seconds;scale=r.height()*self.art.get('height_ratio',.34)/90
+        if 2.3<=t<7:
+            fold=18*scale*min(1.,max(0.,(7-t)/.6));corner=r.left() if self.side==1 else r.right()
             p.setPen(QPen(QColor('#a99f8b'),.7));p.setBrush(QColor('#eee5ca'))
             p.drawPolygon(QPolygonF([QPointF(corner,r.bottom()-fold),QPointF(corner+fold*self.side,r.bottom()),QPointF(corner,r.bottom())]))
-            if state['roller']:
-                p.setPen(QPen(QColor(255,247,213,90),3*s))
-                a=math.radians(state['arm']);x=travel(t,self.width(),r.left(),s,r.right(),self.side)+(19-30*math.sin(a)+14)*s*self.side;y=r.bottom()+(-55+30*math.cos(a)-18)*s
-                p.drawLine(QPointF(x,y-12*s),QPointF(x,y+12*s))
-        x=travel(t,self.width(),r.left(),s,r.right(),self.side);y=r.bottom()-state['bob']*s
-        p.translate(x,y);p.scale(s*(self.side if 2<=t<8 else state['direction']),s)
-        p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(0,0,0,65));p.drawEllipse(QRect(-25,-3,50,7))
-        for name in ('left_leg','right_leg','left_arm','body','head','right_arm'):
-            part=self.art['parts'][name];p.save();p.translate(*part['pivot'])
-            angle={'left_leg':state['stride'],'right_leg':-state['stride'],'left_arm':state['other_arm'],'right_arm':state['arm'],'head':state['head']}.get(name,0)
-            p.rotate(angle)
-            p.drawPixmap(QRectF(*part['dest']),self.sheet,QRectF(*part['source']))
-            p.restore()
-        # Small flat smoothing trowel, attached to the working C-shaped hand.
-        a=math.radians(state['arm'])
-        hx=19-30*math.sin(a);hy=-55+30*math.cos(a)
-        p.setPen(QPen(QColor('#353d46'),4));p.drawLine(QPointF(hx,hy),QPointF(hx+7,hy-10))
-        p.setPen(QPen(QColor('#edf2f2'),.7));p.setBrush(QColor('#9ba9b0'));p.drawPolygon(QPolygonF([QPointF(hx+1,hy-18),QPointF(hx+17,hy-22),QPointF(hx+20,hy-12),QPointF(hx+4,hy-8)]))
+        x=actor_x(t,r.left(),scale,r.right(),self.side)
+        clip,index=frame_plan(t,r.left(),scale,r.right(),self.side,self.art['clips']);image=self.image(clip,index)
+        p.translate(x,r.bottom());p.scale(scale,scale)
+        p.setPen(Qt.PenStyle.NoPen);p.setBrush(QColor(0,0,0,55));p.drawEllipse(QRectF(-23,-2,46,5))
+        unit=self.art['pixels_per_unit'];ax,ay=self.art['anchor'];w,h=self.art['size']
+        p.drawPixmap(QRectF(-ax/unit,-ay/unit,w/unit,h/unit),image,QRectF(image.rect()))
         p.end()
 
 class SessionEvents(QAbstractNativeEventFilter):
@@ -183,7 +178,7 @@ class PosterWorkerController(QObject):
             rect=QRect(label.mapTo(vp,QPoint()),label.size())
             if partial:rect=rect.intersected(vp.rect())
             if rect.width()<70 or rect.height()<100 or not vp.rect().contains(rect):continue
-            margin=40*rect.height()*.34/90
+            margin=40*rect.height()*self.art.get('height_ratio',.34)/90
             if rect.left()<margin and vp.width()-rect.right()<margin:continue
             hit=vp.childAt(rect.center())
             if hit is None or (hit is not label and not label.isAncestorOf(hit)):continue
@@ -204,7 +199,7 @@ class PosterWorkerController(QObject):
         if not (self.gate.preview() if preview else self.gate.start()):self.arm();return False
         self.manual_scene=bool(preview)
         label,rect,identity,key=random.choice(choices);self.target=(weakref.ref(label),QRect(rect),identity,key)
-        self.overlay=WorkerOverlay(self.page.scroll.viewport(),self.art);self.overlay.setGeometry(self.page.scroll.viewport().rect());self.overlay.poster=QRect(rect);self.overlay.side=1 if rect.left()>=40*rect.height()*.34/90 else -1
+        self.overlay=WorkerOverlay(self.page.scroll.viewport(),self.art);self.overlay.setGeometry(self.page.scroll.viewport().rect());self.overlay.poster=QRect(rect);self.overlay.side=1 if rect.left()>=40*rect.height()*self.art.get('height_ratio',.34)/90 else -1
         self.scene_input=os_input[1] if os_input else None;self.pending_input=None;self.started=self.clock();self.overlay.show();self.overlay.raise_();self.idle.stop();self.frames.start();self.frame();return True
     def preview(self):
         if not self.eligible():return False
