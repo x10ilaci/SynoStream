@@ -198,12 +198,12 @@ class PosterWorkerController(QObject):
         if not (self.gate.preview() if preview else self.gate.start()):self.arm();return False
         label,rect,identity,key=random.choice(choices);self.target=(weakref.ref(label),QRect(rect),identity,key)
         self.overlay=WorkerOverlay(self.page.scroll.viewport(),self.art);self.overlay.setGeometry(self.page.scroll.viewport().rect());self.overlay.poster=QRect(rect);self.overlay.side=1 if rect.left()>=40*rect.height()*.34/90 else -1
-        self.scene_input=os_input[1] if os_input else None;self.started=self.clock();self.overlay.show();self.overlay.raise_();self.idle.stop();self.frames.start();self.frame();return True
+        self.scene_input=os_input[1] if os_input else None;self.pending_input=None;self.started=self.clock();self.overlay.show();self.overlay.raise_();self.idle.stop();self.frames.start();self.frame();return True
     def preview(self):
         if not self.eligible():return False
         if self.gate.running and self.overlay is not None:
             self.started=self.clock();self.overlay.seconds=0
-            current=windows_input();self.scene_input=current[1] if current else None
+            current=windows_input();self.scene_input=current[1] if current else None;self.pending_input=None
             self.frame();return self.overlay is not None
         self.gate.activity();self.stop_scene()
         return self.maybe_start(True)
@@ -215,7 +215,13 @@ class PosterWorkerController(QObject):
             for candidate,rect,identity,key in self.candidates():
                 if candidate is label and (rect,identity,key)==self.target[1:]:valid=True;break
         os_input=windows_input()
-        if os_input is not None and self.scene_input is not None and os_input[1]!=self.scene_input:valid=False
+        if os_input is not None and self.scene_input is not None and os_input[1]!=self.scene_input:
+            # Windows updates LastInputInfo before Qt dispatches the matching key-up.
+            # Let those queued events reconcile the shortcut stamp; outside-client
+            # input still cancels after this brief event-dispatch allowance.
+            if self.pending_input is None:self.pending_input=self.clock()
+            elif self.clock()-self.pending_input>=.075:valid=False
+        else:self.pending_input=None
         t=self.clock()-getattr(self,'started',self.clock())
         if not valid or t>=self.gate.DURATION:
             self.gate.finish();self.stop_scene();self.sync();return
@@ -233,6 +239,7 @@ class PosterWorkerController(QObject):
             if self.letters.filter(watched,event,self.eligible()):
                 current=windows_input()
                 if current is not None:self.scene_input=current[1]
+                self.pending_input=None
                 event.accept();return True
         elif kind==QEvent.Type.FocusOut:self.letters.reset()
         if kind in (QEvent.Type.MouseMove,QEvent.Type.MouseButtonPress,QEvent.Type.MouseButtonRelease,QEvent.Type.Wheel,QEvent.Type.KeyPress,QEvent.Type.KeyRelease,QEvent.Type.Shortcut,QEvent.Type.ShortcutOverride,QEvent.Type.TouchBegin,QEvent.Type.TouchUpdate,QEvent.Type.TouchEnd):

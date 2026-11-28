@@ -136,6 +136,17 @@ def test_old_shortcut_no_longer_activates(gallery,app):
 def test_playback_blocks_letter_chord(gallery,app):
  w,page,c=gallery;c.playing=lambda:True;press_chord(w);release_chord(w);assert c.overlay is None
 
+def test_os_keyup_stamp_precedes_qt_dispatch_without_cancelling_chord(gallery,app,monkeypatch):
+ import synostream_poster_worker as worker
+ w,page,c=gallery;stamp=[100];now=[10.]
+ c.clock=lambda:now[0];c.gate.clock=c.clock
+ monkeypatch.setattr(worker,'windows_input',lambda:(0.,stamp[0]))
+ press_chord(page.search_box);overlay=c.overlay;assert overlay is not None
+ stamp[0]=101;c.frame();assert c.overlay is overlay and c.pending_input is not None
+ release_chord(page.search_box);now[0]+=.2;c.frame()
+ assert c.overlay is overlay and c.pending_input is None
+ stamp[0]=102;c.frame();now[0]+=.1;c.frame();assert c.overlay is None
+
 def test_right_side_scene_reaches_leftmost_poster_and_exits_left():
  assert travel(2,400,2,1,202,-1)==218
  assert travel(7.4,400,2,1,202,-1)==232
@@ -148,7 +159,8 @@ def test_windows_global_input_outside_client_is_also_observed(gallery,monkeypatc
  monkeypatch.setattr(worker,'windows_input',lambda:(20.,123))
  assert not c.maybe_start() and c.gate.deadline>c.clock()+579
  monkeypatch.setattr(worker,'windows_input',lambda:(600.,123));c.gate.deadline=c.clock()-1;assert c.maybe_start()
- monkeypatch.setattr(worker,'windows_input',lambda:(0.,124));c.frame();assert c.overlay is None
+ monkeypatch.setattr(worker,'windows_input',lambda:(0.,124));c.frame();assert c.overlay is not None
+ c.pending_input=c.clock()-.1;c.frame();assert c.overlay is None
 
 
 def test_nonblocking_background_refresh_does_not_prevent_idle_scene(gallery):
