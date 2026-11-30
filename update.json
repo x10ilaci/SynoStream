@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "version": "1.116",
-  "filename": "SynoStream_1.116_Windows_x64.zip",
-  "url": "https://github.com/x10ilaci/SynoStream/releases/download/v1.116/SynoStream_1.116_Windows_x64.zip",
-  "sha256": "75ac311185ac4b63e8bd075a8f9431e0f21720ea693231462820e16e00ec5ff9",
-  "size": 71614735,
-  "exe_sha256": "9f9a101077a16da583f4bc7c95eac7bc6867921776770cb56568560aa2f807a2",
-  "exe_size": 71819149,
-  "notes": "Stabilitási és felületi javítások. A meglévő beállítások megmaradnak."
+  "version": "1.131",
+  "filename": "SynoStream_1.131_Windows_x64.zip",
+  "url": "https://github.com/x10ilaci/SynoStream/releases/download/v1.131/SynoStream_1.131_Windows_x64.zip",
+  "sha256": "bb46c4785dde9dabe2dd403900d2b76e9655f939a0e63bb061ee3d9a71bf4fd2",
+  "size": 159301874,
+  "exe_sha256": "6583e743ac2f9d2ff414e6645c463f645abb697d9d2beab70e012af9ecb7d620",
+  "exe_size": 159497438,
+  "notes": "# SynoStream 1.131\n\n- Gyorsabb, párhuzamos NAS-mappabeolvasás és gördülékenyebb epizódlista.\n- Javított kapcsolatmegosztás és megszakításkezelés.\n- Kisebb memóriahasználat és optimalizált felületi frissítés.\n- Megbízhatóbb mappaböngésző és keresőmező.\n- A beállítások és médiatáradatok frissítéskor megmaradnak.\n"
 }
