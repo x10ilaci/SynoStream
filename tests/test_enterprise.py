@@ -19,7 +19,9 @@ def test_resources_are_the_approved_package_and_exclude_demo_material():
     for path in files:
         name=path.relative_to(DIRECTORY).as_posix()
         assert path.suffix in ('.json','.png','.md')
-        digest.update(name.encode()+b'\0'+path.read_bytes())
+        payload=path.read_bytes()
+        if path.suffix=='.md':payload=payload.replace(b'\r\n',b'\n')
+        digest.update(name.encode()+b'\0'+payload)
     assert digest.hexdigest()=='c2c65bec06b1848d50feedcdd69338fc8d8f52861f0870ec8490135983e7d11c'
 
 def test_approved_entries_and_bounded_cache(enterprise_data):
