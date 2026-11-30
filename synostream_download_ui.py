@@ -17,6 +17,7 @@ from synostream_downloads import DownloadStationClient, normalize_destination, v
 
 EN = {
     'Továbbiak betöltése':'Load more',
+    'A célmező értéke érvénytelen; a megosztásokról indulunk.':'The destination is invalid; starting from shared folders.',
     'A mappa nem olvasható. Lehet, hogy törölték vagy átnevezték. ':'Cannot read this folder. It may have been deleted or renamed. ',
     'Torrentoldalak kezelése': 'Manage torrent sites', 'Torrentoldal hozzáadása': 'Add torrent site',
     'Oldal neve:': 'Site name:', 'Webcím:': 'URL:', 'Kijelölt oldal törlése': 'Delete selected site',
@@ -208,7 +209,10 @@ class FolderDialog(QDialog):
         super().__init__(page)
         if page.folder_profile!=page.credentials():
             page.folder_cache.clear();page.last_directory="";page.folder_profile=dict(page.credentials())
-        initial_path="/"+normalize_destination(initial_path) if initial_path.strip() else ""
+        self.initial_warning=''
+        try:initial_path="/"+normalize_destination(initial_path) if initial_path.strip() else ""
+        except ValueError:
+            initial_path="";self.initial_warning=page.tr('A célmező értéke érvénytelen; a megosztásokról indulunk.')
         self.page, self.path, self.closed = page, initial_path, False
         self.offset=0;self.generation=0
         self.setWindowTitle(page.tr('Letöltési mappa kiválasztása'))
@@ -237,7 +241,7 @@ class FolderDialog(QDialog):
         self.select_button.clicked.connect(self.accept)
         cancel.clicked.connect(self.reject)
         self.items.itemDoubleClicked.connect(lambda item: self.load(item.data(Qt.ItemDataRole.UserRole)))
-        QTimer.singleShot(0, lambda: self.load(initial_path or getattr(page,'last_directory','')))
+        QTimer.singleShot(0, lambda: self.load(initial_path if self.initial_warning else initial_path or getattr(page,'last_directory','')))
 
     def load(self,path,offset=0):
         if self.closed:return
@@ -247,7 +251,7 @@ class FolderDialog(QDialog):
         if not offset:self.items.clear()
         self.items.setEnabled(False);self.more_button.setEnabled(False)
         self.select_button.setEnabled(False);self.parent_button.setEnabled(False)
-        self.message.setText(self.page.tr('Mappalista betöltése…'))
+        self.message.setText(self.initial_warning or self.page.tr('Mappalista betöltése…'))
         def loaded(data):
             if self.closed or generation!=self.generation:return
             for entry in data['entries']:
@@ -255,10 +259,11 @@ class FolderDialog(QDialog):
                 item=QListWidgetItem(entry.get('name',''));item.setData(Qt.ItemDataRole.UserRole,entry.get('path') or path.rstrip('/')+'/'+entry.get('name',''));self.items.addItem(item)
             self.offset=offset+len(data['entries'])
             self.more_button.setVisible(data['more']);self.more_button.setEnabled(True)
-            self.items.setEnabled(True);self.select_button.setEnabled(bool(path));self.parent_button.setEnabled(bool(path));self.message.clear()
+            self.items.setEnabled(True);self.select_button.setEnabled(bool(path));self.parent_button.setEnabled(bool(path));self.message.setText(self.initial_warning);self.initial_warning=''
             self.page.last_directory=path
         def failed(message):
             if not self.closed and generation==self.generation:
+                self.items.setEnabled(True);self.more_button.setEnabled(True);self.more_button.show();self.offset=offset
                 self.page.folder_cache.clear();self.message.setText(self.page.tr('A mappa nem olvasható. Lehet, hogy törölték vagy átnevezték. ')+message);self.parent_button.setEnabled(bool(path))
         self.page.directory_operation(self,path,offset,loaded,failed)
 

@@ -13,9 +13,14 @@ class Lease:
         if not callable(value):return value
         def call(*args,**kwargs):
             if self.closed or self.stop():raise InterruptedError('Megszakítva')
-            token=_stop.set(self.stop)
-            try:return value(*args,**kwargs)
-            finally:_stop.reset(token)
+            semaphore=self.entry['requests']
+            while not semaphore.acquire(timeout=.05):
+                if self.closed or self.stop() or self.entry['retired']:raise InterruptedError('Megszakítva')
+            token=_stop.set(lambda:self.closed or self.stop() or self.entry['retired'])
+            try:
+                if _stop.get()():raise InterruptedError('Megszakítva')
+                return value(*args,**kwargs)
+            finally:_stop.reset(token);semaphore.release()
         return call
     def close(self):
         with self.pool.condition:
@@ -29,20 +34,44 @@ class NasSessionPool:
         key=hashlib.sha256(json.dumps([session_name,identity],sort_keys=True,default=str).encode()).hexdigest()
         self.reap()
         with self.condition:
-            while key in self.entries and self.entries[key]['active']>=self.limit:
-                if stop():raise InterruptedError('Megszakítva')
-                self.condition.wait(.05)
             if stop():raise InterruptedError('Megszakítva')
-            entry=self.entries.get(key)
-            if entry is None:
-                token=_stop.set(stop)
-                try:client=factory(lambda:_stop.get()())
-                finally:_stop.reset(token)
-                entry={'client':client,'active':0,'used':time.monotonic()};self.entries[key]=entry
+            entry=self.entries.get(key);creator=entry is None
+            if creator:
+                entry={'client':None,'active':0,'used':time.monotonic(),'ready':threading.Event(),
+                       'requests':threading.BoundedSemaphore(self.limit),'retired':False,'error':None}
+                self.entries[key]=entry
+        if creator:
+            token=_stop.set(lambda:stop() or entry['retired'])
+            client=None
+            try:
+                client=factory(lambda:_stop.get()())
+                with self.condition:
+                    if entry['retired'] or self.entries.get(key) is not entry:raise InterruptedError('Megszakítva')
+                    entry['client']=client;entry['used']=time.monotonic();client=None
+            except BaseException as error:
+                with self.condition:
+                    entry['error']=error
+                    if self.entries.get(key) is entry:self.entries.pop(key)
+                raise
+            finally:
+                _stop.reset(token);entry['ready'].set()
+                if client is not None:self._close_client(client)
+        else:
+            while not entry['ready'].wait(.05):
+                if stop() or entry['retired']:raise InterruptedError('Megszakítva')
+        with self.condition:
+            if stop() or entry['retired']:raise InterruptedError('Megszakítva')
+            if entry['error'] is not None:raise entry['error']
             entry['active']+=1
             if self.timer is None:
                 self.timer=threading.Timer(min(60,self.idle),self._tick);self.timer.daemon=True;self.timer.start()
             return Lease(self,key,entry,stop)
+    @staticmethod
+    def _close_client(client):
+        try:client.close()
+        except Exception as error:
+            import logging
+            logging.getLogger('SynoStream').warning('NAS session cleanup failed: %s',type(error).__name__)
     def _tick(self):
         with self.condition:self.timer=None
         self.reap()
@@ -53,7 +82,8 @@ class NasSessionPool:
         old=[]
         with self.condition:
             for key,entry in list(self.entries.items()):
-                if not entry['active'] and time.monotonic()-entry['used']>=self.idle:old.append(self.entries.pop(key)['client'])
+                if entry['ready'].is_set() and not entry['active'] and time.monotonic()-entry['used']>=self.idle:
+                    entry['retired']=True;old.append(self.entries.pop(key)['client'])
         for client in old:
             try:client.close()
             except Exception as error:
@@ -62,12 +92,10 @@ class NasSessionPool:
     def close(self):
         with self.condition:
             entries=list(self.entries.values());self.entries.clear()
+            for entry in entries:entry['retired']=True;entry['ready'].set()
             if self.timer:self.timer.cancel();self.timer=None
             self.condition.notify_all()
         for entry in entries:
-            try:entry['client'].close()
-            except Exception as error:
-                import logging
-                logging.getLogger('SynoStream').warning('NAS shutdown cleanup failed: %s',type(error).__name__)
+            if entry['client'] is not None:self._close_client(entry['client'])
 pool=NasSessionPool()
 atexit.register(pool.close)

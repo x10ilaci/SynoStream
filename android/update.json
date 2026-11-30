@@ -13,6 +13,6 @@
   "build_type": "release",
   "debuggable": false,
   "test_only": false,
-  "notes": "Jóváhagyott referencia alapján pontosított, fényes plakátragasztó minifigura, nagyobb simítóval, valódi térbeli fordulással és vállból mozgatott merev karokkal. Ugyanaz a 244 helyi képkocka Windows és Android alatt. Tíz perc inaktivitás után tíz másodperces, néma jelenet. Nem hibakereshető release APK, a korábbi aláírással.",
+  "notes": "Stabilitási és teljesítményjavítások. A meglévő beállítások megmaradnak.",
   "build_commit": "1ef677c73e46bd4ac8ae82d8a1ca9e4ad960cb88"
 }

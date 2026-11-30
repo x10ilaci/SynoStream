@@ -9,7 +9,7 @@ _lock=threading.Lock()
 _totals={}
 @contextmanager
 def measure(api, method):
-    api=api if isinstance(api,str) and re.fullmatch(r"(?:SYNO\.[A-Za-z.]+|NAS|TMDB|NFO|SCAN)",api) else 'NAS'
+    api=api if isinstance(api,str) and re.fullmatch(r"(?:SYNO\.[A-Za-z.]+|NAS|TMDB|NFO|SCAN|SEASONAL)",api) else 'NAS'
     method=method if isinstance(method,str) and re.fullmatch(r"[A-Za-z_]{1,32}",method) else 'request'
     start=time.perf_counter()
     try:yield

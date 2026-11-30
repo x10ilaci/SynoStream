@@ -1,25 +1,31 @@
-"""Monotonic, UI-independent easter-egg policy and shared scene choreography."""
+"""Monotonic, UI-independent visual components policy and shared scene choreography."""
 import math
 
 class IdleGate:
-    DELAY = 600.0
+    DELAY = 300.0
     DURATION = 10.0
-    def __init__(self, clock):
-        self.clock=clock;self.deadline=clock()+self.DELAY
+    def __init__(self, clock, repeat=True):
+        self.clock=clock;self.deadline=clock()+self.DELAY;self.repeat=repeat;self.spent=False
         self.allowed=False;self.running=False;self.disposed=False
+    @property
+    def waiting(self):
+        return self.allowed and not self.running and not self.disposed and (self.repeat or not self.spent)
     def activity(self):
-        self.running=False;self.deadline=self.clock()+self.DELAY
+        self.running=False;self.spent=False;self.deadline=self.clock()+self.DELAY
     def environment(self, allowed):
         allowed=bool(allowed) and not self.disposed
-        if allowed!=self.allowed:self.activity();self.allowed=allowed
+        if allowed!=self.allowed:
+            self.running=False;self.deadline=self.clock()+self.DELAY;self.allowed=allowed
     def start(self):
-        if self.disposed or not self.allowed or self.running or self.clock()<self.deadline:return False
-        self.running=True;return True
-    def finish(self):self.activity()
+        if not self.waiting or self.clock()<self.deadline:return False
+        self.running=True;self.spent=True;return True
+    def finish(self):
+        self.running=False;self.deadline=self.clock()+self.DELAY
     def preview(self):
         if not self.allowed or self.disposed:return False
-        self.deadline=self.clock();return self.start()
+        self.spent=False;self.deadline=self.clock();return self.start()
     def dispose(self):self.activity();self.allowed=False;self.disposed=True
+
 
 def pose(seconds):
     t=max(0.,min(10.,seconds));walking=t<2 or 7<=t<7.4 or t>=8

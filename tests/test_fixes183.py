@@ -34,7 +34,7 @@ def test_overlapping_nas_episode_roots_are_deduplicated(media,monkeypatch):
     worker=media.EpisodeScanWorker(['syno:///Show','syno:///Show/Season1']);items=[]
     worker.episodes_found.connect(lambda episodes,error:items.extend(episodes));worker.run()
     assert len(items)==1 and items[0][1]=='syno:///Show/Season1/S01E01.mkv'
-    client.close.assert_called_once()
+    assert client.close.call_count==client.list_folder.call_count==3
 
 def test_failed_retry_keeps_existing_snapshot_rows(media):
     scanner=media.LibraryScannerThread([],[]);scanner.current_scan_library_id='movies'

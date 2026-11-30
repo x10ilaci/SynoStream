@@ -7,5 +7,5 @@
   "size": 71614735,
   "exe_sha256": "9f9a101077a16da583f4bc7c95eac7bc6867921776770cb56568560aa2f807a2",
   "exe_size": 71819149,
-  "notes": "# SynoStream 1.116 / Android 0.5.32\n\n- A jóváhagyott referencia alapján pontosított, fényes minifigura, az eredeti arc- és mellénymintával, nagyobb simítóval és kerekített C-kezekkel.\n- Valódi térbeli modellből előre renderelt nézetek: egyszeri, folyamatos fordulás, merev karok vállból mozgatva. Nincs síkbeli tükrözés vagy összenyomás.\n- A figura névleges magassága a célplakát magasságának 52%-a.\n- Windows és Android ugyanazokat a helyi képkockákat használja. A 10 perces inaktivitási késleltetés és a 10 másodperces jelenet változatlan.\n- Windows előhívás: a filmes plakátnézetben gyorsan L E G O, illetve a négy gomb együttes lenyomása. Csak az aktív alkalmazásban.\n"
+  "notes": "Stabilitási és felületi javítások. A meglévő beállítások megmaradnak."
 }

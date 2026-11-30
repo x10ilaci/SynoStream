@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 /** Secrets are encrypted with a device-bound Android Keystore key, never shipped. */
 public final class Store implements NasProfile.Storage {
     private final android.content.SharedPreferences prefs;
-    public Store(Context c){prefs=c.getSharedPreferences("synostream",Context.MODE_PRIVATE);}
+    public Store(Context c){prefs=c.getSharedPreferences("synostream",Context.MODE_PRIVATE);android.content.SharedPreferences.Editor migration=prefs.edit();if(SnapshotFiles.removeLegacy(prefs.getAll().keySet(),key->migration.remove(key))>0&&!migration.commit())android.util.Log.w("SynoStream","Legacy folder snapshot cleanup could not be persisted");}
     private javax.crypto.SecretKey key() throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
         if(!store.containsAlias("SynoStream.Secrets")){

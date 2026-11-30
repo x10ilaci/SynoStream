@@ -2,15 +2,15 @@
 
 ## Kiadások és frissítés
 
-- Aktuális Windows: [1.116](https://github.com/x10ilaci/SynoStream/releases/tag/v1.116), 5 ellenőrzött melléklettel.
-- Aktuális Android: [0.5.32](https://github.com/x10ilaci/SynoStream/releases/tag/android-v0.5.32), 7 ellenőrzött melléklettel. A release APK nem debuggable és nem testOnly, a korábbi tanúsítvánnyal aláírt.
-- A GitHub Latest Windows 1.116-ra mutat. Android külön csatornán marad.
+- Aktuális Windows: [1.131](https://github.com/x10ilaci/SynoStream/releases/tag/v1.131), 5 ellenőrzött melléklettel.
+- Aktuális Android: [0.5.33](https://github.com/x10ilaci/SynoStream/releases/tag/android-v0.5.33), 7 ellenőrzött melléklettel. A release APK nem debuggable és nem testOnly, a korábbi tanúsítvánnyal aláírt.
+- A GitHub Latest Windows 1.131-ra mutat. Android külön csatornán marad.
 - A nyilvános EXE és APK letöltési címe működik. A fájlméretek és a GitHub által tárolt SHA256-értékek egyeznek a helyi ellenőrzött csomagokkal. Mindkét kiadási tag az ellenőrzött fordítási commitra mutat.
 - Mindkét online frissítési leíró pontosan egyezik a kiadási mellékletével. A magyar és angol főoldal letöltőgombjai az aktuális verziókra mutatnak.
 
 ## CI és forrás
 
-A [Windows 1.116 kiadási futása](https://github.com/x10ilaci/SynoStream/actions/runs/46171669045) sikeres: forráselőzmény-ellenőrzés, verzióellenőrzés, regressziós tesztek, Android kiadási előellenőrzés, fordítás és csomagvizsgálat. Az előző három friss futás is sikeres; a régebbi sikertelen futások megmaradnak történeti adatokként.
+A [Windows 1.131 kiadási futása](https://github.com/x10ilaci/SynoStream/actions/runs/46171669045) sikeres: forráselőzmény-ellenőrzés, verzióellenőrzés, regressziós tesztek, Android kiadási előellenőrzés, fordítás és csomagvizsgálat. Az előző három friss futás is sikeres; a régebbi sikertelen futások megmaradnak történeti adatokként.
 
 A kiadás előtt helyben 978 Windows-teszt és 38 Android kiadási Python-teszt sikeres, 6 Windows-teszt környezeti feltételek miatt kihagyva. A release APK-hoz 673 JVM-teszt és lintRelease is sikeres. A Git-előzmény és a terjesztési csomagok adatvédelmi ellenőrzése sikeres.
 

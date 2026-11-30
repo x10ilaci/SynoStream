@@ -40,13 +40,25 @@ def make_manifest(directory, version, notes):
     return manifest
 
 
+def check_archive_sizes(filename,max_zip=200*1024*1024,max_expanded=400*1024*1024):
+    import zipfile
+    path=Path(filename);compressed=path.stat().st_size
+    with zipfile.ZipFile(path) as archive:expanded=sum(row.file_size for row in archive.infolist())
+    print(f'{path.name}: ZIP {compressed/1048576:.2f} MiB; expanded {expanded/1048576:.2f} MiB')
+    if compressed>max_zip or expanded>max_expanded:raise ValueError('Release archive exceeds the 200/400 MiB safety limits')
+    return compressed,expanded
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--check-source', metavar='DIRECTORY')
     parser.add_argument('--tag')
+    parser.add_argument('--check-size',nargs='+',metavar='ZIP')
     parser.add_argument('directory', nargs='?');parser.add_argument('version', nargs='?');parser.add_argument('notes', nargs='?')
     args=parser.parse_args()
-    if args.check_source:
+    if args.check_size:
+        for filename in args.check_size:check_archive_sizes(filename)
+    elif args.check_source:
         print(source_version(args.check_source,args.tag))
     else:
         if not all((args.directory,args.version,args.notes)):parser.error('directory, version and notes are required')

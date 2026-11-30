@@ -409,7 +409,9 @@ class RemoteNASClient:
         offset = 0
         while True:
             self._check_cancelled()
-            kwargs = {"additional": json.dumps(["size","time"] if additional is None else additional), "offset": offset, "limit": 500}
+            fields=["size","time"] if additional is None else additional
+            if not path:fields=[field for field in fields if field!="size"]
+            kwargs = {"additional": json.dumps(fields), "offset": offset, "limit": 500}
             if path:
                 kwargs["folder_path"] = path
             data = self.api_get("SYNO.FileStation.List", self.list_version,

@@ -160,6 +160,7 @@ public final class NasClient implements Library.Source {
     }
     static Map<String,String> directoryParameters(String path,int offset){Map<String,String> p=new LinkedHashMap<>();p.put("offset",String.valueOf(offset));p.put("limit","200");p.put("sort_by","name");if(path.isEmpty())p.put("onlywritable","true");else{p.put("folder_path",path);p.put("filetype","dir");}return p;}
     static final class DirectoryPage {final List<Entry> entries;final boolean more;DirectoryPage(List<Entry> e,boolean m){entries=List.copyOf(e);more=m;}}
+    DirectoryPage directoryPage(String path,int offset,ReadRequest request)throws Exception{return request.call(()->directoryPage(path,offset));}
     DirectoryPage directoryPage(String path,int offset)throws Exception{
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
         JSONObject data=call("SYNO.FileStation.List",path.isEmpty()?"list_share":"list",directoryParameters(path,offset));
@@ -336,10 +337,11 @@ public final class NasClient implements Library.Source {
     private byte[] requestBytes(String url,String method,byte[] body,String type,int limit,int timeout,String requestBase)throws Exception{return requestBytes(url,method,body,type,limit,timeout,requestBase,false);}
     private byte[] requestBytes(String url,String method,byte[] body,String type,int limit,int timeout,String requestBase,boolean noReplay)throws Exception{
         HttpURLConnection c=open(url,method,timeout,requestBase);
-        try{if(body!=null){if(noReplay)c.setFixedLengthStreamingMode(body.length);c.setDoOutput(true);c.setRequestProperty("Content-Type",type);try(OutputStream out=c.getOutputStream()){out.write(body);}}
+        ReadRequest request="GET".equals(method)&&!noReplay?ReadRequest.current():null;
+        try{if(request!=null)request.register(c);if(body!=null){if(noReplay)c.setFixedLengthStreamingMode(body.length);c.setDoOutput(true);c.setRequestProperty("Content-Type",type);try(OutputStream out=c.getOutputStream()){out.write(body);}}
             int status=c.getResponseCode();storeCookies(c);if(status<200||status>=300)throw new IOException("A hálózati kérés nem sikerült (HTTP "+status+").");
             return readBounded(c.getInputStream(),limit);
-        }finally{c.disconnect();}
+        }finally{if(request!=null)request.unregister(c);c.disconnect();}
     }
     public static byte[] readBounded(InputStream in,int limit) throws IOException {try(in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int count;while((count=in.read(b))!=-1){if(out.size()+count>limit)throw new ResponseTooLargeException();out.write(b,0,count);}return out.toByteArray();}}
     public static String form(Map<String,String> values){StringJoiner j=new StringJoiner("&");for(var e:values.entrySet())j.add(encode(e.getKey())+"="+encode(e.getValue()));return j.toString();}

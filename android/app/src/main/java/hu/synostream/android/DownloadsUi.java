@@ -50,18 +50,19 @@ final class DownloadsUi {
         final List<NasClient.Entry> rows=new ArrayList<>();final List<String> names=new ArrayList<>();
         LinearLayout body=a.column();TextView message=a.text(a.getString(R.string.msg_loading_folders_2afbf3),15,MainActivity.MUTED);body.addView(message);ListView list=new ListView(a);body.addView(list,new LinearLayout.LayoutParams(-1,a.dp(320)));
         ArrayAdapter<String> adapter=new ArrayAdapter<>(a,android.R.layout.simple_list_item_1,names);list.setAdapter(adapter);
-        java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();final java.util.concurrent.Future<?>[] task={null};
+        java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();final java.util.concurrent.Future<?>[] task={null};final ReadRequest[] request={null};
         AlertDialog browser=new AlertDialog.Builder(a).setTitle(path[0].isEmpty()?a.getString(R.string.msg_nas_shares_d1457c):path[0]).setView(body).setPositiveButton(a.getString(R.string.msg_select_0e2937),null).setNegativeButton(a.getString(R.string.msg_cancel_b3e118),null).create();
         Runnable load=new Runnable(){public void run(){
             final String target=path[0];final int start=offset[0],ticket=++generation[0];message.setText(a.getString(R.string.msg_loading_folders_2afbf3));list.setEnabled(false);browser.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-            if(task[0]!=null)task[0].cancel(true);
-            task[0]=worker.submit(()->{try{NasClient.DirectoryPage page=folderCache.get(target,start,client::directoryPage);if(Thread.currentThread().isInterrupted())return;s.main.post(()->{
+            if(request[0]!=null)request[0].cancel();if(task[0]!=null)task[0].cancel(true);
+            final ReadRequest currentRequest=new ReadRequest();request[0]=currentRequest;
+            task[0]=worker.submit(()->{try{NasClient.DirectoryPage page=folderCache.get(target,start,(p,o)->client.directoryPage(p,o,currentRequest));if(Thread.currentThread().isInterrupted())return;s.main.post(()->{
                 if(!browser.isShowing()||a.isDestroyed()||epoch!=s.epoch||s.client!=client||ticket!=generation[0])return;
                 if(start==0)rows.clear();rows.addAll(page.entries);more[0]=page.more;offset[0]=start+page.entries.size();names.clear();if(!target.isEmpty())names.add(a.getString(R.string.msg_parent_folder_51d599));for(NasClient.Entry e:rows)names.add(e.name);if(more[0])names.add(a.getString(R.string.folder_load_more));adapter.notifyDataSetChanged();message.setText("");list.setEnabled(true);browser.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!target.isEmpty());lastFolder=target;
             });}catch(Exception error){s.main.post(()->{if(browser.isShowing()&&ticket==generation[0]){message.setText(a.getString(R.string.folder_unavailable)+" "+SynoApp.safeError(error));names.clear();if(!target.isEmpty())names.add(a.getString(R.string.msg_parent_folder_51d599));rows.clear();more[0]=false;adapter.notifyDataSetChanged();list.setEnabled(true);}});}});
         }};
         list.setOnItemClickListener((parent,view,n,id)->{int shift=path[0].isEmpty()?0:1;if(shift==1&&n==0){int slash=path[0].lastIndexOf('/');path[0]=slash<=0?"":path[0].substring(0,slash);offset[0]=0;}else if(more[0]&&n-shift==rows.size()){}else{path[0]=rows.get(n-shift).path;offset[0]=0;}browser.setTitle(path[0].isEmpty()?a.getString(R.string.msg_nas_shares_d1457c):path[0]);load.run();});
-        browser.setOnDismissListener(d->{generation[0]++;if(task[0]!=null)task[0].cancel(true);worker.shutdownNow();});
+        browser.setOnDismissListener(d->{generation[0]++;if(request[0]!=null)request[0].cancel();if(task[0]!=null)task[0].cancel(true);worker.shutdownNow();});
         browser.setOnShowListener(d->{browser.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{if(!path[0].isEmpty()){destination.setText(path[0]);browser.dismiss();}});load.run();});browser.show();
     }
 

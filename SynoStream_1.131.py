@@ -1,7 +1,7 @@
 # SynoStream is a Windows media-library and playback application.
 # Copyright (C) 2026 Lőrincz László
 # SPDX-License-Identifier: GPL-3.0-only
-# Modified version: SynoStream 1.116, 2026-11-11.
+# Modified version: SynoStream 1.131, 2026-11-11.
 #
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -1237,9 +1237,9 @@ except DataDirectoryInUse:
 recover_settings_transaction(BASE_DIR)
 if __name__ == '__main__' and '--smoke-test' not in sys.argv and '--updated-from' not in sys.argv:
     from synostream_updates import launch_pending_update
-    if launch_pending_update('1.116', sys.executable, BASE_DIR):
+    if launch_pending_update('1.131', sys.executable, BASE_DIR):
         raise SystemExit(0)
-backup_before_upgrade(BASE_DIR, "1.116")
+backup_before_upgrade(BASE_DIR, "1.131")
 if os.path.isfile(os.path.join(BASE_DIR, "media_library.db")):
     with contextlib.closing(sqlite3.connect(os.path.join(BASE_DIR, "media_library.db"))) as _preflight:
         if _preflight.execute("PRAGMA user_version").fetchone()[0] > 1:
@@ -1277,7 +1277,7 @@ CARD_SIZE_PRESETS = {
 }
 
 # Minden további alkalmazásmódosításnál a verzió tizedes utáni száma növekszik.
-APP_VERSION = "1.116"
+APP_VERSION = "1.131"
 MAX_POSTER_CACHE_BYTES = 512 * 1024 * 1024
 BACKUP_FORMAT_VERSION = 1
 POSTER_CACHE_LOCK = threading.RLock()
@@ -4531,27 +4531,32 @@ class EpisodeScanWorker(QThread):
                     return
                 prefix = os.path.basename(remote_real_path(show_path).rstrip("/")) if is_remote_path(show_path) else os.path.basename(os.path.normpath(show_path))
                 if is_remote_path(show_path):
-                    if client is None:
-                        client = RemoteNASClient(should_stop=self.isInterruptionRequested)
                     root = remote_real_path(show_path)
-                    def walk(path, rel=""):
-                        if self.isInterruptionRequested(): return
-                        try: entries = client.list_folder(path)
-                        except Exception as exc:
-                            errors.append(str(exc)); return
-                        sample_names = sample_names_in_listing(entries)
-                        for e in sorted(entries, key=lambda x: natural_sort_key(x.get("name", ""))):
-                            name=e.get("name", "")
-                            if is_ignored(name) or name in sample_names: continue
-                            full=e.get("path") or path.rstrip("/")+"/"+name
-                            if media_is_excluded(REMOTE_PREFIX+full) or is_sample_path(full,root,directory=bool(e.get("isdir"))): continue
-                            subrel=os.path.join(rel,name) if rel else name
-                            if e.get("isdir"):
-                                walk(full,subrel)
-                            elif name.lower().endswith(VIDEO_EXTENSIONS):
-                                label = os.path.join(prefix, subrel) if len(self.show_paths)>1 else subrel
-                                episodes.append((label, REMOTE_PREFIX+full))
-                    walk(root)
+                    def read_directory(path):
+                        lease=RemoteNASClient(should_stop=self.isInterruptionRequested)
+                        try:return lease.list_folder(path)
+                        finally:lease.close()
+                    from collections import deque
+                    pending=deque([(root,"")])
+                    with ThreadPoolExecutor(max_workers=4,thread_name_prefix="NAS-episodes") as listings:
+                        while pending and not self.isInterruptionRequested():
+                            batch=[pending.popleft() for _ in range(min(4,len(pending)))]
+                            jobs=[listings.submit(read_directory,path) for path,_rel in batch]
+                            for (path,rel),job in zip(batch,jobs):
+                                if self.isInterruptionRequested():return
+                                try:entries=job.result()
+                                except Exception as exc:errors.append(str(exc));continue
+                                sample_names=sample_names_in_listing(entries)
+                                for e in sorted(entries,key=lambda x:natural_sort_key(x.get("name",""))):
+                                    name=e.get("name","")
+                                    if is_ignored(name) or name in sample_names:continue
+                                    full=e.get("path") or path.rstrip("/")+"/"+name
+                                    if media_is_excluded(REMOTE_PREFIX+full) or is_sample_path(full,root,directory=bool(e.get("isdir"))):continue
+                                    subrel=os.path.join(rel,name) if rel else name
+                                    if e.get("isdir"):pending.append((full,subrel))
+                                    elif name.lower().endswith(VIDEO_EXTENSIONS):
+                                        label=os.path.join(prefix,subrel) if len(self.show_paths)>1 else subrel
+                                        episodes.append((label,REMOTE_PREFIX+full))
                 else:
                     found, error = find_episodes(show_path, self.isInterruptionRequested)
                     if error: errors.append(error)
@@ -5213,7 +5218,7 @@ class LibraryScannerThread(QThread):
                 conn.rollback()
             self.add_error(f"A NAS-mappák beolvasási állapotát nem sikerült menteni: {exc}")
 
-    def _try_skip_unchanged_remote_leaf(self, directory, directory_mtime):
+    def _try_skip_unchanged_remote_leaf(self, directory, directory_mtime, dry_run=False):
         if self.force_remote_refresh or not directory_mtime or not self.directory_scan_token:
             return False
         snapshot = self._snapshot_for_directory(directory)
@@ -5228,6 +5233,7 @@ class LibraryScannerThread(QThread):
         if numbered_show and self._cached_row_is_current(
             normalized_directory, posixpath.basename(remote_real_path(directory)), False, numbered_show
         ):
+            if dry_run:return True
             self._record_directory_snapshot(directory, directory_mtime, False, video_count)
             self.emit_cached_media_row(
                 numbered_show, False, directory_mtime, episode_roots=[REMOTE_PREFIX + remote_real_path(directory)]
@@ -5248,11 +5254,13 @@ class LibraryScannerThread(QThread):
                 # Do not trust a successful but unexpectedly empty NAS response if
                 # the previous snapshot still contains media beneath this folder.
                 return False
+            if dry_run:return True
             self._record_directory_snapshot(directory, directory_mtime, False, 0)
             return True
         cached_rows = self._cached_rows_for_movie_directory(directory)
         if len(cached_rows) != video_count:
             return False
+        if dry_run:return True
         self._record_directory_snapshot(directory, directory_mtime, False, video_count)
         for row in cached_rows:
             if self.isInterruptionRequested():
@@ -5911,7 +5919,7 @@ class LibraryScannerThread(QThread):
                 try:
                     for candidate,mtime in [(current,current_mtime)]+list(islice(pending,3)):
                         if candidate in prefetched:continue
-                        if candidate!=current and self._snapshot_for_directory(candidate):continue
+                        if candidate!=current and self._try_skip_unchanged_remote_leaf(candidate,mtime,dry_run=True):continue
                         prefetched[candidate]=executor.submit(self.portable_remote_listing,candidate)
                     entries = prefetched.pop(current).result()
                 except Exception as exc:
@@ -8521,6 +8529,8 @@ class DSVideoWindow(QMainWindow):
 
         from synostream_poster_worker import PosterWorkerController
         self.poster_worker=PosterWorkerController(self,lambda item: type(item.get("is_movie")) in (bool,int) and item.get("is_movie")==1,playback_in_progress)
+        from synostream_seasonal import SeasonalController
+        self.seasonal=SeasonalController(self)
 
     def show_downloads(self):
         for button in self.library_buttons.values():
@@ -8738,7 +8748,10 @@ class DSVideoWindow(QMainWindow):
             "Copyright © 2026 Lőrincz László\n\n"
             "A SynoStream a GNU GPL 3.0-only licenc alapján használható, módosítható és továbbadható. "
             "A licenc a szoftver jótállás nélküli terjesztéséről is rendelkezik. "
-            "A teljes licencszöveg alább olvasható."
+            "A teljes licencszöveg alább olvasható.\n\n"
+            "WALL·E model: Juliestrator (CC BY 4.0).\n"
+            "Forrás: sketchfab.com/3d-models/wall-e-1095bf6b98514b368cf7f450297f6e54\n"
+            "A jelenethez új animáció készült. WALL·E karakter: Disney/Pixar."
         )
         notice.setWordWrap(True)
         layout.addWidget(notice)
@@ -9461,6 +9474,7 @@ class DSVideoWindow(QMainWindow):
             os.path.join(RESOURCE_DIR, 'assets', 'tmdb.png'), translate_text,
             edit_menu=lambda widget:_install_localized_edit_context_menu(widget, multiline=True),
             prefer_hungarian=bool(config.get("recommendation_prefer_hungarian", True)))
+        dialog.setProperty("synostream_media_dialog",True)
         try: dialog.exec()
         finally: dialog.deleteLater()
 
@@ -10604,6 +10618,7 @@ class DSVideoWindow(QMainWindow):
         is_show = not is_movie
 
         dlg = QDialog(self)
+        dlg.setProperty("synostream_media_dialog",True)
         dlg.setWindowTitle("Média Részletek")
         if is_show:
             screen = dlg.screen()

@@ -16,5 +16,12 @@ Az EXE az alábbi futtatókörnyezeteket és könyvtárakat tartalmazza. A licen
 - certifi 2026.10.19 – MPL-2.0; `licenses/certifi-LICENSE.txt`.
 - PyInstaller 6.22.3 bootloader – GPL-2.0-or-later speciális kivétellel; `licenses/PyInstaller-COPYING.txt`. A PyInstaller buildeszköz, nem Python-függőségként töltődik be.
 
-A program licencét a `LICENSE` tartalmazza (GNU GPL-3.0-only). A forráskód a külön kiadott `SynoStream_1.107_Source.zip` csomagban van. Az MPV nincs az EXE-be csomagolva; az alkalmazás szükség esetén külön tölti le.
+A program licencét a `LICENSE` tartalmazza (GNU GPL-3.0-only). A forráskód a külön kiadott `SynoStream_1.131_Source.zip` csomagban van. Az MPV nincs az EXE-be csomagolva; az alkalmazás szükség esetén külön tölti le.
 
+
+
+## Grafikai összetevők és szerzői megjelölések
+
+A felhasználótól kapott, renderelt képsor szerzői megjelölése: Enterprise-D by David Metlesits · Blender conversion: Fabio A. Correa. Az eredeti modell és textúrái nem részei a csomagnak. A kapott feltételeket és megjelöléseket változatlanul az assets/enterprise/MODEL_CREDITS.md, a kész Windows-csomagban pedig a licenses/Enterprise_MODEL_CREDITS.md tartalmazza; a modell eredeti readme-je non-profit felhasználást enged. A jelenet a credit szövegét futás közben is megjeleníti. Star Trek és a kapcsolódó megjelölések: Paramount/CBS.
+
+WALL·E model: Juliestrator (CC BY 4.0). Animated renders supplied for this scene. Full source and attribution: licenses/WALLE_MODEL_CREDITS.md. WALL·E character: Disney/Pixar.
