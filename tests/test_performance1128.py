@@ -85,14 +85,21 @@ def test_movie_tree_parallel_listing_preserves_results(media,monkeypatch):
  def row(path,directory):return dict(name=path.rsplit('/',1)[-1],path=path,isdir=directory,additional={'size':100,'time':{'mtime':1}})
  tree={'/video':[row('/video/Movie'+str(i),True) for i in range(40)]}
  tree.update({'/video/Movie'+str(i):[row('/video/Movie'+str(i)+'/Film.mkv',False)] for i in range(40)})
- def listing(path):time.sleep(.08);calls.append(path);return tree[path]
+ active=0;peak=0;lock=threading.Lock()
+ def listing(path):
+  nonlocal active,peak
+  with lock:active+=1;peak=max(peak,active)
+  try:
+   time.sleep(.08);calls.append(path);return tree[path]
+  finally:
+   with lock:active-=1
  monkeypatch.setattr(scanner,'portable_remote_listing',listing)
  monkeypatch.setattr(scanner,'_process_media_item',lambda entry,*args:(seen.append(entry.path) or scanner.make_item(entry.path,'Fixture','',media_id=42)))
  started=time.perf_counter()
  with contextlib.closing(sqlite3.connect(media.DB_FILE)) as conn:scanner.scan_remote_folder(conn,'syno:///video',True,'Movie')
  elapsed=time.perf_counter()-started
  assert not scanner.errors and set(seen)=={'syno:///video/Movie'+str(i)+'/Film.mkv' for i in range(40)}
- assert len(calls)==41 and elapsed<41*.08*.35
+ assert len(calls)==41 and peak>=3
  print('BENCHMARK Windows 40 folders: seconds=%.3f calls=%d'%(elapsed,len(calls)))
 
 def test_directory_cache_queue_profile_and_token(media,app,monkeypatch):
